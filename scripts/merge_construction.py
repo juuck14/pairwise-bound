@@ -98,7 +98,7 @@ def run(pL, pG, k, tau, seed=0):
     assert r.min() >= -1e-13, r.min()
     s = pG - marg_a - tau * (1 - xi) * pG - tau * xip * eta * pG - r.sum(axis=1)
     rare_prob = tau * xip * eta * eta
-    empty_b = {x: tau * (1 - xi) * vx * np.prod(1 - pG) + (1 - tau) * lam.get((x, 0), 0.0) for x, vx in lamL.items()}
+    empty_b = {x: tau * xi * vx + tau * (1 - xi) * vx * np.prod(1 - pG) + (1 - tau) * lam.get((x, 0), 0.0) for x, vx in lamL.items()}
     need_ps = r.sum() / 2 + s.sum() + rare_prob
     need = {x: vx * need_ps + extra.get(x, 0) for x, vx in lamL.items()}
     slack_ok = all(need[x] <= empty_b[x] + 1e-15 for x in lamL)
@@ -108,10 +108,14 @@ def run(pL, pG, k, tau, seed=0):
     for x, vx in lamL.items():
         h = sum(x)
         val_b += tau * (1 - xi) * vx * distb[max(0, k - h):].sum()
+        val_b += tau * xi * vx * (1.0 if h >= k else 0.0)          # (B0) empty-G atoms
         val_b += rare_prob * vx * distr[max(0, k - h):].sum()
         val_b += vx * (r.sum() / 2) * (1.0 if h + 2 >= k else 0.0) + vx * s.sum() * (1.0 if h + 1 >= k else 0.0)
         val_b -= need[x] * (1.0 if h >= k else 0.0)   # empty atoms removed
     total = val_a + val_b
+    # total probability: A (1 - tau) + extra borrowed for big atoms + B0 + B1 + rare + pairs + singles - borrowed empties
+    mass = (1 - tau) + sum(extra.values()) + tau * xi + tau * (1 - xi) + rare_prob + r.sum() / 2 + s.sum() - sum(need.values())
+    assert abs(mass - 1) < 1e-12, mass
     marg = marg_a + tau * (1 - xi) * pG + tau * xip * eta * pG + r.sum(axis=1) + s
     cross = cross_a + np.outer(tau * (1 - xi) * pG + tau * xip * eta * pG + r.sum(axis=1) + s, pL)
     pair = A + tau * (1 - xi) * np.outer(pG, pG) + tau * xip * np.outer(pG, pG) + r; np.fill_diagonal(pair, 0)
