@@ -321,3 +321,15 @@ def test_theorem_s1_second_certificate_exactness():
         assert (abs(P - B1) < 1e-7) == feas
         seen_equal += feas
     assert seen_equal >= 1
+
+
+def test_merging_construction_small_instance():
+    # notes/proofs/merging.md (Theorem M): the float construction gives an exactly pairwise independent law for
+    # heterogeneous small marginals (all masses >= 0, total mass 1, moments to 1e-12) with value >= (1-tau) Pbar(p~) - small
+    from scripts.merge_construction import run
+    pG = [0.04] * 4 + [0.012] * 16
+    for mode in ("borrow", "global"):
+        r = run([0.55], pG, 2, 0.3, mode=mode)
+        assert r["s_min"] >= -1e-12 and r["slack_ok"]
+        assert max(r["err"]) < 1e-12
+        assert r["value"] >= (1 - 0.3) * r["V_tilde"] - 0.05
