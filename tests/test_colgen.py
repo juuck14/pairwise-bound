@@ -241,3 +241,17 @@ def test_theorem_k_constant_factor_any_k():
     e2 = m * (m - 1) / 2 * (lam / m) ** 2
     e2_rest = (m - 1) * (m - 2) / 2 * (lam / m) ** 2
     assert abs(P3 - e2 / 3) < 1e-9 and 2.5 < e2_rest / P3 < 3.0
+
+
+def test_proposition_p_small_marginals_k2():
+    # claims C53 / k2_structure §21: rare independent event + pairs + singles is exactly pairwise independent
+    # and gives P(S >= 2) >= U - 3 eta / 2; and the LP value stays within 3 eta of U on a grouped instance
+    from scripts.small_marginals_k2 import main
+    assert main()
+    vals, sizes = [0.08, 0.05], [12, 10]
+    p = [v for v, m in zip(vals, sizes) for _ in range(m)]
+    s1 = sum(p)
+    e2 = (s1 * s1 - sum(v * v for v in p)) / 2
+    U = min(e2, s1 / 2, 1)
+    P = group_pbar(vals, sizes, 2)
+    assert U - 3 * max(p) - 1e-9 <= P <= U + 1e-9
