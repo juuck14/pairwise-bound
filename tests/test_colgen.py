@@ -333,3 +333,11 @@ def test_merging_construction_small_instance():
         assert r["s_min"] >= -1e-12 and r["slack_ok"]
         assert max(r["err"]) < 1e-12
         assert r["value"] >= (1 - 0.3) * r["V_tilde"] - 0.05
+
+
+def test_e3_partial_results():
+    """C63: E3 at n = 5 (Petersen inverse), the rigorous max p <= 1/5 check, and the first-zero block test."""
+    from scripts.e3_partial import n5_check, verify_fifth, block_check
+    assert n5_check(trials=4000)
+    assert verify_fifth()
+    assert block_check(trials=150)
