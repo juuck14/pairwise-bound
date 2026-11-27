@@ -7,7 +7,8 @@
     Small-mass construction (S1 <= 1): put mass w_A = prod_A p / e_{k-2}(p) on each k-set A (all ones on A),
     fill each pair {i,j} up to p_i p_j, then each single up to p_i, the rest on the empty set. This law is
     pairwise independent with P(S >= k) >= e_k/e_{k-2} >= e2(p minus top k-2)/C(k,2).
-    General p: scale by alpha = 1/S1 (monotonicity) when S1 < 2k, Chernoff for the independent law otherwise.
+    General p: scale by alpha = 1/S1 when S1 < 2k, using monotonicity Pbar(q) <= Pbar(p) for q <= p
+    (OR each coordinate of a law for q with an independent coin, Lemma L1), Chernoff for the independent law otherwise.
 This script builds the small-mass law in exact rational arithmetic for a few instances and checks it,
 then compares with the LP value Pbar for small n.
 Run: python -m scripts.constant_factor_k

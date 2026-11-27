@@ -1,4 +1,4 @@
-"""Computer-assisted steps of Conjecture I in the band 1 < S1 < 2 (k2_structure §22, Lemma I4).
+"""Computer-assisted steps of Conjecture I in the band 1 < S1 < 2 (k2_structure §22, Theorem I).
 
 Conjecture I: for independent Bernoulli(p_i) with sum S, P(S >= 2) >= c min(e2, S1/2, 1), c = 2(e-2)/e.
 The proof in §22 reduces the last open case (1 < S1 < 2, no p_i = 1, minimiser on the kink e2 = S1/2)
@@ -86,7 +86,7 @@ def numeric_scan():
 
 
 def main():
-    print("Conjecture I, band 1 < S1 < 2: computer-assisted steps (k2_structure §22, Lemma I4)")
+    print("Conjecture I, band 1 < S1 < 2: computer-assisted steps (k2_structure §22, Theorem I)")
     print(f"rational upper bound for c: {float(C_UP):.18f}  (c = {2 - 4 / math.e:.18f})")
     ok = True
     for m in range(2, 8):
