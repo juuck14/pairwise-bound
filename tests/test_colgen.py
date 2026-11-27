@@ -246,8 +246,8 @@ def test_theorem_k_constant_factor_any_k():
 def test_proposition_p_small_marginals_k2():
     # claims C53 / k2_structure §21: rare independent event + pairs + singles is exactly pairwise independent
     # and gives P(S >= 2) >= U - 3 eta / 2; and the LP value stays within 3 eta of U on a grouped instance
-    from scripts.small_marginals_k2 import main
-    assert main()
+    from scripts.small_marginals_k2 import main, main_k3
+    assert main() and main_k3()
     vals, sizes = [0.08, 0.05], [12, 10]
     p = [v for v, m in zip(vals, sizes) for _ in range(m)]
     s1 = sum(p)
