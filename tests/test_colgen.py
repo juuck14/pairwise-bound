@@ -262,3 +262,21 @@ def test_theorem_p_infinity_k6_realisation():
     # singles and a rare event with all masses >= 0 and total <= 1 (exact symmetric-function formulas)
     from scripts.small_marginals_allk import main
     assert main()
+
+
+def test_c49_with_a_unit_marginal():
+    # k2_structure §21, Proposition C49_1: with a coordinate equal to 1, BP/Pbar <= R(b, s) and sup R = R*;
+    # grid check of the explicit two-variable bound, plus two exact instances (LP) below R*
+    R_star = 1.5071411506052477
+    b = np.linspace(0, 1, 801)[:, None]
+    s = np.linspace(0, 2, 1601)[None, :]
+    U = np.minimum(np.minimum(b + s + b * s + s * s / 2, (1 + b + s) / 2), 1.0)
+    K = np.minimum(1.0, b + s - b * s)
+    R = np.where(K > 0, U / np.where(K > 0, K, 1), 0)
+    assert R.max() <= R_star + 1e-9 and R.max() > R_star - 1e-4
+    from fractions import Fraction as Fr
+    from pwbound.general import bp_value
+    for p in ([1.0, 0.3, 0.1, 0.1, 0.1, 0.05], [1.0, 0.5, 0.25, 0.2]):
+        P = float_tight(p, 2)[0]
+        bp = float(bp_value([Fr(v).limit_denominator(10**6) for v in p], 2))
+        assert bp / P <= R_star + 1e-6
