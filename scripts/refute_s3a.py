@@ -2,6 +2,7 @@
 
     python -m scripts.refute_s3a                                  # n = 14 point of claims C39 (~3 s)
     python -m scripts.refute_s3a 0.002347,0.00873,0.0177,0.3695 1,11,9,3   # n = 24 point (~1 h)
+    python -m scripts.refute_s3a 0.003,0.0075,0.01875,0.35 3,5,3,3 3 2   # family F(3,2), claims C41
 
 Lower bound on Pbar (exact): the group-count LP is solved on its HiGHS support with exact rationals.
 Its weights are >= 0 and its count moments are the ones pairwise independence fixes, so the
@@ -124,8 +125,98 @@ def main(vals_s, sizes):
     return ok
 
 
+
+
+def family_columns(n, max_items, max_designs):
+    """All columns of F(max_items, max_designs): <= max_items pairwise disjoint intervals with counts,
+    at most max_designs proper designs (c < L), no two touching full runs (pwbound.colgen.FamilyPricer)."""
+    items = [(a, b, c) for a in range(n) for b in range(a, n) for c in range(1, b - a + 2)]
+
+    def ok(x, y):
+        if not (x[0] > y[1] or y[0] > x[1]):
+            return False
+        runs = x[2] == x[1] - x[0] + 1 and y[2] == y[1] - y[0] + 1
+        return not (runs and (x[0] == y[1] + 1 or y[0] == x[1] + 1))
+
+    yield ()
+    for r in range(1, max_items + 1):
+        for col in itertools.combinations(items, r):
+            if sum(1 for a, b, c in col if c < b - a + 1) > max_designs:
+                continue
+            if all(ok(col[i], col[j]) for i in range(r) for j in range(i + 1, r)):
+                yield col
+
+
+def exact_family_upper_bound(p, max_items, max_designs):
+    """Rational dual of the F(max_items, max_designs) LP, checked exactly on every column of the family."""
+    from pwbound.colgen import family_value
+    n = len(p)
+    val, M, dual, slack = family_value([float(v) for v in p], max_items, max_designs)
+    pairs, pos, m = M.pairs, M.pos, M.m
+    y = np.concatenate([[dual[0]], dual[1], [dual[2][i, j] for i, j in pairs]])
+    rows = []
+    for key, ent in M.cols:
+        obj = 1 if sum(c for _, _, c in key[1]) >= 2 else 0
+        if abs(obj - sum(v * y[r] for r, v in ent.items())) < 1e-9:
+            e = exact_entries_seg(key[1], pos)
+            rows.append([e.get(r, Fr(0)) for r in range(m)] + [Fr(obj)])
+    q, nfree = rref_solve(rows, m, y)
+    b = [Fr(1)] + list(p) + [p[i] * p[j] for i, j in pairs]
+    U = sum(q[r] * b[r] for r in range(m))
+    yv = q[1:1 + n]
+    Y = [[Fr(0)] * n for _ in range(n)]
+    for t, (i, j) in enumerate(pairs):
+        Y[i][j] = Y[j][i] = q[1 + n + t]
+    P1 = [Fr(0)]
+    for v in yv:
+        P1.append(P1[-1] + v)
+    C = [[Fr(0)] * (n + 1) for _ in range(n + 1)]
+    for i in range(n):
+        for j in range(n):
+            C[i + 1][j + 1] = C[i][j + 1] + C[i + 1][j] - C[i][j] + Y[i][j]
+
+    def rect(a1, b1, a2, b2):
+        return C[b1 + 1][b2 + 1] - C[a1][b2 + 1] - C[b1 + 1][a2] + C[a1][a2]
+
+    unary = {}
+    for a in range(n):
+        for bb in range(a, n):
+            L = bb - a + 1
+            S1, W = P1[bb + 1] - P1[a], rect(a, bb, a, bb) / 2
+            for c in range(1, L + 1):
+                f = Fr(c, L)
+                g = Fr(c * (c - 1), L * (L - 1)) if L > 1 else Fr(0)
+                unary[(a, bb, c)] = (f, f * S1 + g * W)
+    worst, count = None, 0
+    for col in family_columns(n, max_items, max_designs):
+        count += 1
+        tot = q[0] + sum(unary[it][1] for it in col)
+        for s in range(len(col)):
+            for t in range(s + 1, len(col)):
+                tot += unary[col[s]][0] * unary[col[t]][0] * rect(col[s][0], col[s][1], col[t][0], col[t][1])
+        sl = tot - (1 if sum(c for _, _, c in col) >= 2 else 0)
+        if worst is None or sl < worst:
+            worst = sl
+    return U, worst, count, nfree, val
+
+
+def main_family(vals_s, sizes, max_items, max_designs):
+    vals = [Fr(v) for v in vals_s]
+    p = sorted(v for v, m in zip(vals, sizes) for _ in range(m))
+    L, law, Lf = exact_count_lower_bound(vals, sizes)
+    print(f"n = {len(p)}, groups {sizes} with values {vals_s}; family F({max_items},{max_designs})")
+    print(f"  Pbar >= L = {L} ~ {float(L):.15f}")
+    U, worst, count, nfree, vf = exact_family_upper_bound(p, max_items, max_designs)
+    print(f"  F LP <= U = {U} ~ {float(U):.15f} (free directions {nfree}; min over all {count} columns of "
+          f"E_col q - obj = {float(worst):.3e}, valid: {worst >= 0}; HiGHS {vf:.15f})")
+    ok = worst >= 0 and U < L
+    print(f"  L - U = {float(L - U):.6e}.  VERDICT: F({max_items},{max_designs}) LP < Pbar exactly: {ok}")
+    return ok
+
 if __name__ == "__main__":
-    if len(sys.argv) == 3:
+    if len(sys.argv) == 5:     # values sizes max_items max_designs  (family F(r, d))
+        main_family(sys.argv[1].split(","), [int(s) for s in sys.argv[2].split(",")], int(sys.argv[3]), int(sys.argv[4]))
+    elif len(sys.argv) == 3:
         main(sys.argv[1].split(","), [int(s) for s in sys.argv[2].split(",")])
     else:
         main(*DEFAULT)

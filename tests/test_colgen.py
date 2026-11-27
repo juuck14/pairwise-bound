@@ -72,3 +72,15 @@ def test_s3a_certified_exactly_n13():
     p = ["0.0219"] * 6 + ["0.0259", "0.0278", "0.0288", "0.0398", "0.3486", "0.3688", "0.4033"]
     res = certify(p, verbose=False)
     assert res["equal"] and res["L"] * 3000000000 == 1949345491
+
+
+def test_two_design_family_refuted_exactly_n14():
+    # claims C41: two designs per column are not enough with three near-equal groups
+    from fractions import Fraction as Fr
+    from scripts.refute_s3a import exact_count_lower_bound, exact_family_upper_bound
+    vals, sizes = [Fr("0.003"), Fr("0.0075"), Fr("0.01875"), Fr("0.35")], [3, 5, 3, 3]
+    L, _, _ = exact_count_lower_bound(vals, sizes)
+    assert L == Fr(63448191, 136000000)
+    p = sorted(v for v, m in zip(vals, sizes) for _ in range(m))
+    U, worst, count, _, _ = exact_family_upper_bound(p, 3, 2)
+    assert worst >= 0 and count == 138933 and U < L

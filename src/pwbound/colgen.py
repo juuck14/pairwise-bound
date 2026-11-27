@@ -289,3 +289,115 @@ def group_pbar(values, sizes, k=2):
         groups.append(list(range(start, start + m)))
         start += m
     return aggregated_bound(p, groups, k)
+
+
+class FamilyPricer:
+    """Exact pricing for segment-design families F(r, d) with r <= 3 items, at most d designs.
+
+    Items are full runs (c = L) or designs (c < L) on intervals; the intervals of a column are pairwise
+    disjoint (designs may touch other intervals; two touching runs are not allowed since they are one run).
+    Cost is O(N^3) per call for N items (~n^3/6), so this is for n <= ~17."""
+
+    def __init__(self, n, max_items=3, max_designs=2):
+        assert max_items <= 3
+        self.n, self.r, self.d = n, max_items, max_designs
+        self.iv = [(a, b) for a in range(n) for b in range(a, n)]
+        A = np.array([a for a, _ in self.iv]); B = np.array([b for _, b in self.iv])
+        self.A, self.B = A, B
+        items = []                                   # (interval index, c)
+        for I, (a, b) in enumerate(self.iv):
+            L = b - a + 1
+            for c in range(1, L + 1):
+                items.append((I, c))
+        self.items = items
+        I = np.array([i for i, _ in items]); c = np.array([cc for _, cc in items], dtype=float)
+        L = (B - A + 1)[I].astype(float)
+        self.It, self.f = I, c / L
+        self.g = np.where(L > 1, c * (c - 1) / np.maximum(L * (L - 1), 1), 0.0)
+        self.design = c < L
+        self.count = c
+        ai, bi = A[I], B[I]
+        disjoint = (ai[None, :] > bi[:, None]) | (ai[:, None] > bi[None, :])
+        touching_runs = (~self.design[:, None]) & (~self.design[None, :]) & (
+            (ai[None, :] == bi[:, None] + 1) | (ai[:, None] == bi[None, :] + 1))
+        self.ok = disjoint & ~touching_runs
+        N = len(items)
+        self.after = np.arange(N)[None, :] > np.arange(N)[:, None]
+
+    def price(self, y0, yv, Y, top=200):
+        n, A, B = self.n, self.A, self.B
+        P1 = np.concatenate([[0.0], np.cumsum(yv)])
+        C = np.zeros((n + 1, n + 1)); C[1:, 1:] = Y.cumsum(0).cumsum(1)
+        S1 = (P1[B + 1] - P1[A])[self.It]
+        W = ((C[B + 1, B + 1] - C[A, B + 1] - C[B + 1, A] + C[A, A]) / 2)[self.It]
+        Ri = (C[B[:, None] + 1, B[None, :] + 1] - C[A[:, None], B[None, :] + 1]
+              - C[B[:, None] + 1, A[None, :]] + C[A[:, None], A[None, :]])
+        R = Ri[self.It][:, self.It]
+        u = self.f * S1 + self.g * W
+        Pm = np.where(self.ok, self.f[:, None] * self.f[None, :] * R, np.inf)
+        dz = self.design.astype(int)
+        cands = []
+
+        def add(profit, idxs):
+            if profit > TOL:
+                segs = tuple(sorted((int(self.iv[self.It[t]][0]), int(self.iv[self.It[t]][1]), int(self.count[t])) for t in idxs))
+                cands.append((float(profit), segs))
+
+        N = len(self.items)
+        obj1 = (self.count >= 2).astype(float)
+        prof1 = obj1 - y0 - u
+        for t in np.where(prof1 > TOL)[0]:
+            add(prof1[t], [t])
+        if self.r >= 2:
+            dd2 = dz[:, None] + dz[None, :]
+            M2 = np.where(self.after & (dd2 <= self.d), u[:, None] + u[None, :] + Pm, np.inf)
+            flat = np.argsort(M2, axis=None)[:top]
+            for t in flat:
+                s, v = divmod(int(t), N)
+                if np.isfinite(M2[s, v]):
+                    add(1.0 - y0 - M2[s, v], [s, v])
+        if self.r >= 3:
+            base = u[:, None] + u[None, :] + Pm
+            dd2 = dz[:, None] + dz[None, :]
+            for s in range(N):
+                mask = self.after & self.after[s][:, None] & self.ok[s][:, None] & self.ok[s][None, :] & (dd2 + dz[s] <= self.d)
+                if not mask.any():
+                    continue
+                M3 = np.where(mask, base + Pm[s][:, None] + Pm[s][None, :], np.inf)
+                t = int(np.argmin(M3))
+                a, b = divmod(t, N)
+                if np.isfinite(M3[a, b]):
+                    add(1.0 - y0 - u[s] - M3[a, b], [s, a, b])
+        cands.sort(key=lambda z: -z[0])
+        out, seen = [], set()
+        for pr, segs in cands:
+            if segs not in seen:
+                seen.add(segs); out.append((pr, segs))
+            if len(out) >= top:
+                break
+        return out
+
+
+def family_value(p, max_items=3, max_designs=2, max_iter=1000, verbose=False):
+    """Column generation over F(max_items, max_designs) (see FamilyPricer). Returns (value, master, dual, slack)."""
+    M = Master(p)
+    n = M.n
+    pr = FamilyPricer(n, max_items, max_designs)
+    M.add(("seg", ()), {0: 1.0}, 0.0)
+    for a in range(n):
+        for b in range(a, n):
+            segs = ((a, b, b - a + 1),)
+            M.add(("seg", segs), segment_entries(segs, n, M.pos), 1.0 if b > a else 0.0)
+    for it in range(max_iter):
+        val, y, slack = M.solve()
+        y0, yv, Y = M.split_dual(y)
+        cands = pr.price(y0, yv, Y)
+        if verbose:
+            print(f"  F it {it}: value {val:.12f} slack {slack:.2e} best {cands[0][0] if cands else 0:.2e}", flush=True)
+        added = 0
+        for profit, segs in cands:
+            obj = 1.0 if sum(c for _, _, c in segs) >= 2 else 0.0
+            added += M.add(("seg", segs), segment_entries(segs, n, M.pos), obj)
+        if not added:
+            return val, M, (y0, yv, Y), slack
+    raise RuntimeError("family column generation did not converge")
