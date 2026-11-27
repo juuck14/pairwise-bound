@@ -144,7 +144,8 @@ def esym_f(p, kmax):
 
 
 def k4_low_law(p):
-    """k = 4, S1 <= 3 - 10 eta: 4-sets with W = min(e4/e2, B1), B1 = (1 - S1 + e2)/3 (Proposition P_4, region A)."""
+    """k = 4, S1 <= 3 - 10 eta: 4-sets with W = min(e4/e2, B1), B1 = (1 - S1 + e2)/3 (Theorem P, region A; the region-A
+    law needs no bound on eta beyond what the single-mass check verifies)."""
     n = len(p)
     s1 = sum(p)
     e = esym_f(p, 4)
@@ -183,7 +184,9 @@ def k4_low_law(p):
 
 
 def k4_band_check(values, sizes):
-    """k = 4, 3 - 13 eta <= S1 <= 4/(1 + 18 eta): 4-sets (pair fraction alpha = 3(1-eta)/(S1+10 eta)) + rare event.
+    """k = 4 band with sharper k = 4 constants than the general Theorem P (whose band is S1 <= 4/(1 + 33 eta) with
+    target S1/4 - 11 eta): 3 - 13 eta <= S1 <= 4/(1 + 18 eta), 4-sets (pair fraction alpha = 3(1-eta)/(S1+10 eta)) +
+    rare event, target S1/4 - 6 eta. The band law itself needs no bound on eta (eta <= eta_k is only used in region C).
     Exact symmetric-function evaluation for grouped p (each mass is given by a closed formula)."""
     p = [v for v, m in zip(values, sizes) for _ in range(m)]
     eta, s1 = max(p), sum(p)
@@ -299,6 +302,13 @@ def check_pk_regions(k, values, sizes):
 
 def main_k5():
     ok = True
+    # k = 3, 4 inside Theorem P's hypothesis eta <= 1/((k-1)^2 (4k-5)) (regions A and B with the general constants)
+    for k, values, sizes in [(3, [F(1, 32), F(1, 64)], [40, 40]), (3, [F(1, 32), F(1, 64)], [56, 12]),
+                             (4, [F(1, 100), F(1, 200)], [200, 180]), (4, [F(1, 100), F(1, 200)], [280, 30])]:
+        res = check_pk_regions(k, values, sizes)
+        ok &= res[0]
+        print(f"k = {k} region {res[1]} (grouped exact, eta <= eta_k): S1 = {res[2]:.4f}, W = {res[3]:.6f} >= target "
+              f"{res[4]:.6f}, min single {res[5]:.2e}, total {res[6]:.4f}  {'OK' if res[0] else 'FAIL'}")
     for values, sizes in [([F(1, 256), F(1, 512)], [500, 500]), ([F(1, 256), F(1, 640)], [700, 630]),
                           ([F(1, 256), F(1, 512)], [800, 330]), ([F(1, 256), F(1, 512)], [800, 440])]:
         res = check_pk_regions(5, values, sizes)
