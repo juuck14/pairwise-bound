@@ -280,3 +280,44 @@ def test_c49_with_a_unit_marginal():
         P = float_tight(p, 2)[0]
         bp = float(bp_value([Fr(v).limit_denominator(10**6) for v in p], 2))
         assert bp / P <= R_star + 1e-6
+
+
+def test_theorem_s1_second_certificate_exactness():
+    # exactness §4, Theorem S_1: Pbar = B1 = (1 - S1 + S2)/C(k-1,2) iff a k-set packing w with sum B1 and
+    # p_i (1 - LOO_i) + (k-2) sum_{A ni i} w_A >= 0 exists; compare with LP values (k = 4, small n)
+    import itertools
+    import math
+    from scipy.optimize import linprog
+
+    def crit(p, k):
+        n = len(p)
+        S1 = sum(p)
+        e2 = (S1 * S1 - sum(v * v for v in p)) / 2
+        B1 = (1 - S1 + e2) / math.comb(k - 1, 2)
+        sets = list(itertools.combinations(range(n), k))
+        A_ub, b_ub = [], []
+        for i, j in itertools.combinations(range(n), 2):
+            A_ub.append([1.0 if (i in T and j in T) else 0.0 for T in sets])
+            b_ub.append(p[i] * p[j])
+        for i in range(n):
+            A_ub.append([-(k - 2) * (1.0 if i in T else 0.0) for T in sets])
+            b_ub.append(p[i] * (1 - (S1 - p[i])))
+        r = linprog(np.zeros(len(sets)), A_ub=A_ub, b_ub=b_ub, A_eq=[np.ones(len(sets))], b_eq=[B1],
+                    bounds=(0, None), method="highs")
+        return B1, r.status == 0
+
+    rng = random.Random(2)
+    seen_equal = 0
+    for _ in range(25):
+        n = rng.randint(6, 7)
+        p = [rng.uniform(0.15, 0.5) for _ in range(n)]
+        s = sum(p)
+        p = [v * rng.uniform(1.6, 2.6) / s for v in p]
+        if max(p) >= 1:
+            continue
+        P = float_tight(p, 4)[0]
+        B1, feas = crit(p, 4)
+        assert P <= B1 + 1e-7
+        assert (abs(P - B1) < 1e-7) == feas
+        seen_equal += feas
+    assert seen_equal >= 1
