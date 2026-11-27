@@ -227,3 +227,17 @@ def test_theorem_i_independent_law_constant():
     n = 10**5
     p = [1 / n] * n
     assert 1 < _p_ge2_indep(p) / (c * (n - 1) / (2 * n)) < 1 + 1e-4
+
+
+def test_theorem_k_constant_factor_any_k():
+    # claims C52 / k2_structure §23: the small-mass k-set packing law is exactly pairwise independent with
+    # P(S >= k) >= e_k/e_{k-2} >= e2(p minus top k-2)/C(k,2), and LP Pbar <= V_k (upper bound)
+    from scripts.constant_factor_k import main
+    assert main(lp_check=True)
+    # V_k / Pbar reaches about C(k,2) for small identical marginals (so V_k's own constant is >= C(k,2))
+    lam, m = 0.05, 30
+    vals, sizes = [lam / m], [m]
+    P3 = group_pbar(vals, sizes, 3)
+    e2 = m * (m - 1) / 2 * (lam / m) ** 2
+    e2_rest = (m - 1) * (m - 2) / 2 * (lam / m) ** 2
+    assert abs(P3 - e2 / 3) < 1e-9 and 2.5 < e2_rest / P3 < 3.0
