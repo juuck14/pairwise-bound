@@ -135,3 +135,16 @@ def test_merging_lowers_pbar_at_most_second_order():
         assert a <= b + sq / (m - 1) + 1e-9
         checked += 1
     assert checked >= 20
+
+
+def test_rounding_scheme_any_k():
+    # Proposition A3' (k2_structure §20.5): |V - Pbar(n,k,p)| <= eps for k = 3, no certainty criterion used
+    from pwbound.approx import approx_pbar_k
+    rng = random.Random(33)
+    for _ in range(6):
+        n = rng.randint(6, 9)
+        p = [rng.uniform(0.01, 0.6) for _ in range(n)]
+        eps = 0.05
+        V, kind, g = approx_pbar_k(p, 3, eps)
+        P = float_tight(p, 3)[0]
+        assert P - 1e-9 <= V <= P + eps + 1e-9

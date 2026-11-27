@@ -52,3 +52,33 @@ def approx_pbar(p, eps):
     vals = sorted(set(q))
     sizes = [q.count(v) for v in vals]
     return group_pbar(vals, sizes), len(vals)
+
+
+def approx_pbar_k(p, k, eps):
+    """Proposition A3' (any fixed k, no certainty criterion needed): V with |V - Pbar(n,k,p)| <= eps.
+
+    The independent law is pairwise independent, so Pbar >= P_ind(S >= k); by the Chernoff bound
+    P_ind(S <= k - 1) <= exp(-(S1 - k + 1)^2 / (2 S1)) <= eps once S1 >= M := max(2k, 8 ln(1/eps)),
+    and then V = 1 is within eps. Otherwise S1 < M: round up with eta = eps/(2n), delta = eps/(2M)
+    (l1 error <= eps/2 + delta S1 < eps) and solve the group-count LP with objective 1{sum N >= k}.
+    Returns (V, kind, number of distinct values)."""
+    s1 = sum(p)
+    M = max(2 * k, 8 * math.log(1 / eps))
+    if s1 >= M:
+        return 1.0, "chernoff", 0
+    n = len(p)
+    eta, delta = eps / (2 * n), eps / (2 * M)
+    q = []
+    for v in p:
+        if v <= 0:
+            q.append(0.0)
+        elif v <= eta:
+            q.append(eta)
+        elif v >= 1:
+            q.append(1.0)
+        else:
+            j = math.ceil(math.log(v / eta) / math.log(1 + delta) - 1e-12)
+            q.append(min(1.0, eta * (1 + delta) ** j))
+    vals = sorted(set(q))
+    sizes = [q.count(v) for v in vals]
+    return group_pbar(vals, sizes, k), "rounded", len(vals)
