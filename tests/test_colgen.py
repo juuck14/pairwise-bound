@@ -84,3 +84,31 @@ def test_two_design_family_refuted_exactly_n14():
     p = sorted(v for v, m in zip(vals, sizes) for _ in range(m))
     U, worst, count, _, _ = exact_family_upper_bound(p, 3, 2)
     assert worst >= 0 and count == 138933 and U < L
+
+
+def test_pbar_is_monotone_and_one_lipschitz():
+    # Lemma L1 (k2_structure §20): 0 <= Pbar(p + d e_j) - Pbar(p) <= d
+    rng = random.Random(20261127)
+    for _ in range(12):
+        n = rng.randint(4, 7)
+        p = [rng.uniform(0.01, 0.6) for _ in range(n)]
+        j = rng.randrange(n)
+        d = rng.uniform(0, 1 - p[j])
+        q = list(p); q[j] += d
+        a, b = float_tight(p, 2)[0], float_tight(q, 2)[0]
+        assert -1e-9 <= b - a <= d + 1e-9
+
+
+def test_rounding_approximation_scheme():
+    # Proposition A3: Pbar(p) <= V <= Pbar(p) + eps with few distinct values
+    from pwbound.approx import approx_pbar, round_up
+    rng = random.Random(7)
+    for _ in range(6):
+        n = rng.randint(6, 9)
+        p = [rng.uniform(0.002, 0.45) for _ in range(n)]
+        eps = 0.05
+        V, g = approx_pbar(p, eps)
+        P = float_tight(p, 2)[0]
+        assert P - 1e-9 <= V <= P + eps + 1e-9
+        q, err = round_up(p, eps)
+        assert all(a >= b for a, b in zip(q, p)) and err <= eps + 1e-12
