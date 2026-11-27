@@ -174,3 +174,56 @@ def test_bp_over_pbar_limit_constant():
     p = [Fr(1), b0] + [s0 / m] * m
     ratio = bp_value(p, 2) / (b0 + s0 - b0 * s0)
     assert Fr(15, 10) < ratio < Rstar + Fr(1, 10**9)
+
+
+def _p_ge2_indep(p):
+    """P(S >= 2) for independent Bernoulli(p_i), by the O(n) recursion on P(S = 0), P(S = 1)."""
+    q0, q1 = 1.0, 0.0
+    for v in p:
+        q0, q1 = q0 * (1 - v), q1 * (1 - v) + q0 * v
+    return 1 - q0 - q1
+
+
+def test_theorem_i_independent_law_constant():
+    # claims C50 / k2_structure §22.1: P_ind(S >= 2) >= c min(e2, S1/2, 1), c = 2(e - 2)/e, with the
+    # computer-assisted steps of the proof (exact Sturm counts for m = 2..7, interval constants), plus an
+    # independent random test that does not use the proof's reduction (near-extremal shapes included)
+    import math
+    from scripts.conjecture_i_band import exact_small_m, interval_constants
+    for m in range(2, 8):
+        _, roots, at1 = exact_small_m(m)
+        assert roots == 0 and at1 > 0
+    for name, val in interval_constants().items():
+        if "= 0" in name:
+            assert val.a <= 0 <= val.b
+        elif "< 0" in name and ">" not in name:
+            assert val.b < 0
+        else:
+            assert val.a > 0
+    c = 2 * (math.e - 2) / math.e
+    rng = random.Random(50)
+    worst = math.inf
+    for trial in range(4000):
+        kind = trial % 4
+        if kind == 0:                       # free values
+            p = [rng.random() ** rng.choice([1, 2, 4]) for _ in range(rng.randint(2, 12))]
+        elif kind == 1:                     # one coordinate + many small ones (the tight shape)
+            m = rng.randint(5, 400)
+            mu = rng.uniform(0.3, 1.7)
+            p = [rng.uniform(0, 1)] + [mu / m] * m
+        elif kind == 2:                     # two values
+            m1, m2 = rng.randint(1, 30), rng.randint(1, 30)
+            p = [rng.uniform(0, 1.5 / m1)] * m1 + [rng.uniform(0, 1.5 / m2)] * m2
+        else:                               # binomial near q = 1/(m - 1)
+            m = rng.randint(2, 300)
+            p = [min(1.0, rng.uniform(0.5, 1.5) / max(1, m - 1))] * m
+        s1 = sum(p)
+        e2 = (s1 * s1 - sum(v * v for v in p)) / 2
+        target = c * min(e2, s1 / 2, 1)
+        if target > 1e-9:
+            worst = min(worst, _p_ge2_indep(p) / target)
+    assert worst >= 1 - 1e-9
+    # the constant is approached by p_i = 1/n: ratio -> 1 (from above)
+    n = 10**5
+    p = [1 / n] * n
+    assert 1 < _p_ge2_indep(p) / (c * (n - 1) / (2 * n)) < 1 + 1e-4
