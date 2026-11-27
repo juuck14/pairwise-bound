@@ -148,3 +148,29 @@ def test_rounding_scheme_any_k():
         V, kind, g = approx_pbar_k(p, 3, eps)
         P = float_tight(p, 3)[0]
         assert P - 1e-9 <= V <= P + eps + 1e-9
+
+
+def test_bp_over_pbar_limit_constant():
+    # claims C49: with p = (1, b, s/m x m), Pbar = b + s - b s (KHW on the rest) and BP -> min(S2, S1/2),
+    # so the ratio tends to R(b, s); on the curve b + s + 2bs + s^2 = 1 its maximum is
+    # R* = (s^2 + 2s + 2) / (2 (s^3 + 2s^2 - s + 1)) at the root s* of s^4 + 4s^3 + 11s^2 + 6s - 4.
+    from fractions import Fraction as Fr
+    import sympy as sp
+    s = sp.symbols("s")
+    root = sp.nsolve(s**4 + 4 * s**3 + 11 * s**2 + 6 * s - 4, s, 0.37, prec=30)
+    Rstar = (root**2 + 2 * root + 2) / (2 * (root**3 + 2 * root**2 - root + 1))
+    assert abs(float(Rstar) - 1.5071411506052477) < 1e-12
+    b0, s0 = Fr(279041, 10**6), Fr(373289, 10**6)
+    def r_inf(b, s):
+        S1, S2 = 1 + b + s, b + s + b * s + s * s / 2
+        return min(S2, S1 / 2) / (b + s - b * s)
+    assert abs(float(r_inf(b0, s0)) - float(Rstar)) < 1e-6   # the maximum sits on a kink: rounding costs first order
+    for i in range(-20, 21, 5):
+        for j in range(-20, 21, 5):
+            assert r_inf(b0 + Fr(i, 10**4), s0 + Fr(j, 10**4)) <= float(Rstar) + 1e-12
+    # finite m: the exact BP of the m-point instance is below the limit and approaches it
+    from pwbound.general import bp_value
+    m = 60
+    p = [Fr(1), b0] + [s0 / m] * m
+    ratio = bp_value(p, 2) / (b0 + s0 - b0 * s0)
+    assert Fr(15, 10) < ratio < Rstar + Fr(1, 10**9)
