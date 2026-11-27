@@ -112,3 +112,26 @@ def test_rounding_approximation_scheme():
         assert P - 1e-9 <= V <= P + eps + 1e-9
         q, err = round_up(p, eps)
         assert all(a >= b for a, b in zip(q, p)) and err <= eps + 1e-12
+
+
+def test_merging_lowers_pbar_at_most_second_order():
+    # Lemma E3 (claims C46): Pbar(p) <= Pbar(p~) + sum (p_i - mean)^2 / (m - 1)
+    rng = random.Random(46)
+    checked = 0
+    for _ in range(40):
+        m = rng.randint(2, 6); big = rng.randint(1, 3)
+        if m + big > 9:
+            continue
+        eta = rng.choice([0.02, 0.08, 0.2])
+        small = [rng.uniform(0.05, 1) * eta for _ in range(m)]
+        top = [rng.uniform(0.1, 0.7) for _ in range(big)]
+        p = small + top
+        if sum(p) - max(p) >= 1.98:
+            continue
+        vb = sum(small) / m
+        a = float_tight(p, 2)[0]
+        b = float_tight([vb] * m + top, 2)[0]
+        sq = sum((x - vb) ** 2 for x in small)
+        assert a <= b + sq / (m - 1) + 1e-9
+        checked += 1
+    assert checked >= 20
