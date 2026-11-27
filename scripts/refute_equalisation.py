@@ -8,6 +8,8 @@ certified from both sides with rationals for t = 1/100, 1/1000, 1/10000:
   Pbar(p_t) <= U_t: a rational quadratic certificate valid on all 2^8 states (exact_optimal_dual).
 The ratio (L - U_t) / sum_i (p_t,i - mean)^2 = (L - U_t) / (2 t^2) grows like 1/t, so no constant C
 bounds |Pbar(p~) - Pbar(p)| by C sum (p_i - mean)^2. The drop is about 0.384 t: first order.
+main_eprime: the weaker C eta sum |p_i - mean| also fails (ratio ~ (m-2)/2), though the absolute drop
+stays below (sum of the small marginals) * t; see Conjecture E''' in notes/k2_structure.md §20.3.
 """
 from fractions import Fraction as Fr
 
@@ -39,5 +41,25 @@ def main():
     return ok
 
 
+def main_eprime():
+    """Conjecture E' (error <= C eta sum|dev|) fails: one transposition direction with m small coordinates
+    of sum 3/10 and top (6/10, 4/10) gives an exact ratio about (m - 2)/2 (m = 8, 10, 12)."""
+    ok = True
+    for m in (8, 10, 12):
+        v = Fr(3, 10) / m
+        base = [v] * m + [Fr(6, 10), Fr(4, 10)]
+        L = exact_lower(base)
+        t = v / 1000
+        p = list(base); p[0] += t; p[1] -= t
+        U, valid, _ = exact_optimal_dual(p)
+        r = (L - U) / ((v + t) * 2 * t)
+        print(f"  E': m = {m}: drop >= {float(L - U):.4e} (drop/t >= {float((L - U) / t):.4f}); "
+              f"ratio drop/(eta sum|dev|) >= {float(r):.2f} (certificate valid: {valid})")
+        ok = ok and valid and U < L
+    print(f"  VERDICT: E' ratio grows with m (Conjecture E' false): {ok}")
+    return ok
+
+
 if __name__ == "__main__":
     main()
+    main_eprime()
