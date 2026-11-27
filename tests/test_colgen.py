@@ -255,3 +255,10 @@ def test_proposition_p_small_marginals_k2():
     U = min(e2, s1 / 2, 1)
     P = group_pbar(vals, sizes, 2)
     assert U - 3 * max(p) - 1e-9 <= P <= U + 1e-9
+
+
+def test_theorem_p_infinity_k6_realisation():
+    # claims C57: the slack-constrained BP target for k = 6 (support {2, 3, 6}) is realised by packings, pairs,
+    # singles and a rare event with all masses >= 0 and total <= 1 (exact symmetric-function formulas)
+    from scripts.small_marginals_allk import main
+    assert main()
