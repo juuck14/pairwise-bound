@@ -52,7 +52,7 @@ def poisbin(probs):
         dist = np.convolve(dist, [1 - v, v])
     return dist
 
-def run(pL, pG, k, tau, seed=0):
+def run(pL, pG, k, tau, seed=0, mode='borrow'):
     pG = np.array(pG); nG = len(pG); SG = pG.sum(); a = SG / nG; L = len(pL); eta = pG.max()
     V, lam = ptilde_law(pL, nG, a, k)
     lamL = {}
@@ -62,6 +62,7 @@ def run(pL, pG, k, tau, seed=0):
     c_big = 1.0 / eta                                # large atoms: independent Bernoulli(c p_i), c p_i <= 1
     A = np.zeros((nG, nG)); marg_a = np.zeros(nG); cross_a = np.zeros((nG, L)); val_a = 0.0
     extra = {}                                       # extra probability needed in state x (borrowed from (b) empty atoms)
+    Dx = {}                                          # N-mass deficit in state x (global mode)
     designs = {}
     for (x, m), v in lam.items():
         w = (1 - tau) * v
@@ -75,14 +76,31 @@ def run(pL, pG, k, tau, seed=0):
             val_a += w * (1.0 if sum(x) + m >= k else 0.0)
         else:
             c = min(c_big, m / SG)
-            wp = w * m / (SG * c)                     # event probability so that first order = w m p_i / SG
-            extra[x] = extra.get(x, 0) + (wp - w)
+            if mode == 'borrow':
+                wp = w * m / (SG * c)                 # event probability so that first order = w m p_i / SG
+                extra[x] = extra.get(x, 0) + (wp - w)
+            else:
+                wp = w                                # keep probability; N-mass deficit w (m - c SG) fixed globally
+                Dx[x] = Dx.get(x, 0) + w * (m - c * SG)
             pi = c * pG
             marg_a += wp * pi; A += wp * np.outer(pi, pi)
             for l in range(L): cross_a[:, l] += wp * pi * x[l]
             dist = poisbin(pi)
             val_a += wp * dist[max(0, k - sum(x)):].sum()
     np.fill_diagonal(A, 0)
+    delta = {}
+    if mode != 'borrow' and Dx:
+        D0 = sum(Dx.values()); Dl = np.array([sum(v * x[l] for x, v in Dx.items()) for l in range(L)])
+        pLa = np.array(pL)
+        alpha = D0; beta = (Dl - pLa * D0) / (pLa * (1 - pLa))
+        for x, vx in lamL.items():
+            delta[x] = vx * (alpha + float(np.dot(beta, np.array(x) - pLa)))
+        # proportional singles: marginal and cross restored
+        tot = sum(delta.values())
+        marg_a += tot * pG / SG
+        for l in range(L):
+            cross_a[:, l] += sum(d * x[l] for x, d in delta.items()) * pG / SG
+        val_a += sum(d * (1.0 if sum(x) + 1 >= k else 0.0) for x, d in delta.items())
     tgt = np.outer(pG, pG); np.fill_diagonal(tgt, 1)
     d = tgt - A; np.fill_diagonal(d, 0)               # pair deficits to be filled by (b)
     rel = np.array([[d[i, j] / (tau * pG[i] * pG[j]) if i != j else 9 for j in range(nG)] for i in range(nG)])
@@ -92,16 +110,19 @@ def run(pL, pG, k, tau, seed=0):
     dev = 1 - rel.min()                               # 1 - min relative deficit
     het = max((pG * (rel[i] - rel.min()))[np.arange(nG) != i].sum() for i in range(nG))
     extra_xi = (max(-dev, 0) * eta + het) / (1 - eta) + 1e-9
-    xi = max(dev, 0) + extra_xi
+    b2frac = (0.25 * min(1.0, SG) / SG) if mode != 'borrow' else 0.0   # (B2) marginal per unit tau p_i
+    xi = max(dev, 0) + extra_xi + b2frac / (1 - eta)
     xip = rel.min() - (1 - xi)                        # >= extra_xi > 0
     r = d - tau * (1 - xi) * np.outer(pG, pG) - tau * xip * np.outer(pG, pG); np.fill_diagonal(r, 0)
     assert r.min() >= -1e-13, r.min()
-    s = pG - marg_a - tau * (1 - xi) * pG - tau * xip * eta * pG - r.sum(axis=1)
+    B2 = {x: tau * 0.25 * vx * min(1.0, SG) for x, vx in lamL.items()} if mode != 'borrow' else {x: 0.0 for x in lamL}
+    b2tot = sum(B2.values())
+    s = pG - marg_a - tau * (1 - xi) * pG - tau * xip * eta * pG - r.sum(axis=1) - b2tot * pG / SG
     rare_prob = tau * xip * eta * eta
     empty_b = {x: tau * xi * vx + tau * (1 - xi) * vx * np.prod(1 - pG) + (1 - tau) * lam.get((x, 0), 0.0) for x, vx in lamL.items()}
     need_ps = r.sum() / 2 + s.sum() + rare_prob
-    need = {x: vx * need_ps + extra.get(x, 0) for x, vx in lamL.items()}
-    slack_ok = all(need[x] <= empty_b[x] + 1e-15 for x in lamL)
+    need = {x: vx * need_ps + extra.get(x, 0) + max(delta.get(x, 0), 0) + B2[x] for x, vx in lamL.items()}
+    slack_ok = all(need[x] <= empty_b[x] + 1e-15 for x in lamL) and all(-delta.get(x, 0) <= B2[x] + 1e-15 for x in lamL)
     distb = poisbin(pG)
     distr = poisbin(pG / eta)
     val_b = 0.0
@@ -111,13 +132,14 @@ def run(pL, pG, k, tau, seed=0):
         val_b += tau * xi * vx * (1.0 if h >= k else 0.0)          # (B0) empty-G atoms
         val_b += rare_prob * vx * distr[max(0, k - h):].sum()
         val_b += vx * (r.sum() / 2) * (1.0 if h + 2 >= k else 0.0) + vx * s.sum() * (1.0 if h + 1 >= k else 0.0)
+        val_b += B2[x] * (1.0 if h + 1 >= k else 0.0)
         val_b -= need[x] * (1.0 if h >= k else 0.0)   # empty atoms removed
     total = val_a + val_b
     # total probability: A (1 - tau) + extra borrowed for big atoms + B0 + B1 + rare + pairs + singles - borrowed empties
-    mass = (1 - tau) + sum(extra.values()) + tau * xi + tau * (1 - xi) + rare_prob + r.sum() / 2 + s.sum() - sum(need.values())
+    mass = (1 - tau) + sum(extra.values()) + sum(delta.values()) + b2tot + tau * xi + tau * (1 - xi) + rare_prob + r.sum() / 2 + s.sum() - sum(need.values()) - sum(min(d, 0) for d in delta.values())
     assert abs(mass - 1) < 1e-12, mass
-    marg = marg_a + tau * (1 - xi) * pG + tau * xip * eta * pG + r.sum(axis=1) + s
-    cross = cross_a + np.outer(tau * (1 - xi) * pG + tau * xip * eta * pG + r.sum(axis=1) + s, pL)
+    marg = marg_a + tau * (1 - xi) * pG + tau * xip * eta * pG + r.sum(axis=1) + s + b2tot * pG / SG
+    cross = cross_a + np.outer(tau * (1 - xi) * pG + tau * xip * eta * pG + r.sum(axis=1) + s + b2tot * pG / SG, pL)
     pair = A + tau * (1 - xi) * np.outer(pG, pG) + tau * xip * np.outer(pG, pG) + r; np.fill_diagonal(pair, 0)
     tp = np.outer(pG, pG); np.fill_diagonal(tp, 0)
     return dict(V_tilde=V, value=total, loss=V - total, s_min=s.min(), slack_ok=slack_ok, xi=xi,
