@@ -175,6 +175,7 @@ C36–C38은 "소수의 묶음이나 덩어리로 줄이면 정확하다"는 자
 
 ## 8. 문서
 
+- **12/1·12/3 발표 준비(대본, 직접 확인할 단계, 공지 점검표):** [`presentation/README.md`](presentation/README.md)
 - **k = 2 중간 보고서:** [`notes/k2_report.md`](notes/k2_report.md)
 - k = 2 연구 기록 전체: [`notes/k2_structure.md`](notes/k2_structure.md)
 - 주장별 상태(C1–C38): [`notes/claims.md`](notes/claims.md)
