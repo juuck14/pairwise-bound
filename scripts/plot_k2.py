@@ -56,7 +56,7 @@ def main():
     ax[2].set(xlabel="n", ylabel="LP size (log)", title="(c) LP size")
     ax[2].legend(fontsize=8)
 
-    fig.suptitle("k = 2, distinct marginals: S3a segment-design LP vs exact P̄ (S3a is a conjecture)", fontsize=11)
+    fig.suptitle("k = 2: S3a segment-design LP vs exact P̄ on one line (S3a holds here but is false in general: n = 14 counterexample, claims C39)", fontsize=11)
     fig.tight_layout()
     OUT.mkdir(parents=True, exist_ok=True)
     fig.savefig(OUT / "k2_s3a.png", dpi=150)

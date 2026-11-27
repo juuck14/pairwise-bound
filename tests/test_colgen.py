@@ -1,0 +1,74 @@
+"""Column generation (pwbound.colgen) agrees with the direct LPs it replaces at larger n."""
+import random
+
+import numpy as np
+import pytest
+
+from pwbound.colgen import group_pbar, max_violation, pbar_value, s3a_value
+from pwbound.general import float_tight
+from pwbound.segment_lp import segment_lp
+
+
+def test_max_violation_matches_brute_force():
+    rng = np.random.default_rng(20261127)
+    for n in (5, 8, 11):
+        y0 = rng.normal()
+        yv = rng.normal(size=n)
+        Y = rng.normal(size=(n, n)); Y = np.triu(Y, 1); Y = Y + Y.T
+        best = -np.inf
+        for s in range(2 ** n):
+            x = np.array([(s >> i) & 1 for i in range(n)], dtype=float)
+            q = y0 + yv @ x + x @ np.triu(Y, 1) @ x
+            best = max(best, (1.0 if x.sum() >= 2 else 0.0) - q)
+        v, _ = max_violation(y0, yv, Y)
+        assert abs(v - best) < 1e-9
+
+
+@pytest.mark.parametrize("seed", [5, 6])
+def test_colgen_matches_direct_lps_n9(seed):
+    rng = random.Random(seed)
+    p = sorted(round(rng.uniform(0.01, 0.3), 4) for _ in range(9))
+    s3a_direct = segment_lp(p, 2, 3, one_design=True)[0]
+    full = float_tight(p, 2)[0]
+    v, M, _, slack = s3a_value(p)
+    w, _, _, _ = pbar_value(p, master=M)
+    assert slack < 1e-9
+    assert abs(v - s3a_direct) < 1e-9
+    assert abs(w - full) < 1e-9
+
+
+def test_colgen_reaches_c38_value():
+    # claims C38: Pbar = 1949345491/3000000000 at this n = 13 point, attained by S3a columns
+    p = [0.0219] * 6 + [0.0259, 0.0278, 0.0288, 0.0398, 0.3486, 0.3688, 0.4033]
+    v, M, _, _ = s3a_value(p)
+    w, _, _, _ = pbar_value(p, master=M)
+    assert abs(v - 1949345491 / 3000000000) < 1e-10
+    assert abs(w - v) < 1e-10
+
+
+def test_group_pbar_equals_full_lp_for_equal_groups():
+    vals, sizes = [0.04, 0.09, 0.35], [4, 3, 2]
+    p = [v for v, m in zip(vals, sizes) for _ in range(m)]
+    assert abs(group_pbar(vals, sizes) - float_tight(p, 2)[0]) < 1e-9
+
+
+def test_s3a_refuted_exactly_n14():
+    # claims C39: exact Pbar lower bound (symmetrised count law) above an exact S3a upper bound
+    from fractions import Fraction as Fr
+    from scripts.refute_s3a import exact_count_lower_bound, exact_s3a_upper_bound
+    vals, sizes = [Fr("0.012"), Fr("0.036"), Fr("0.37")], [6, 5, 3]
+    L, _, _ = exact_count_lower_bound(vals, sizes)
+    assert L == Fr(32163, 50000)
+    p = sorted(v for v, m in zip(vals, sizes) for _ in range(m))
+    U, worst, count, nfree, _ = exact_s3a_upper_bound(p)
+    assert worst >= 0 and count == 32242
+    assert U < L and float(L - U) > 4e-6
+    assert abs(float_tight([float(v) for v in p], 2)[0] - float(L)) < 1e-9
+
+
+def test_s3a_certified_exactly_n13():
+    # the C38 point again, through the large-n certifier
+    from scripts.certify_s3a import certify
+    p = ["0.0219"] * 6 + ["0.0259", "0.0278", "0.0288", "0.0398", "0.3486", "0.3688", "0.4033"]
+    res = certify(p, verbose=False)
+    assert res["equal"] and res["L"] * 3000000000 == 1949345491
