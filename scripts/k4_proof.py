@@ -9,7 +9,7 @@ Run: python -m scripts.k4_proof   (10-65 minutes per b-range on one core, see re
 """
 import numpy as np, time, sys
 from scripts.c49_proof import I, imin, imax, dn, up
-C3=3.4; C4=10.0   # C3 = fl(3.4) <= 3.4 is exactly the constant certified by scripts/k3_proof.py
+C3=3.1; C4=8.0   # C3 = fl(3.1) <= 3.1 is the constant certified by scripts/k3_proof.py (the c4 = 10 version used C3 = 3.4)
 # theta = j/1024, so theta^2, theta^3, theta^4 are exact in floating point
 TG=np.unique(np.round(np.concatenate([np.linspace(0.05,1,40),np.geomspace(0.05,1,30)])*1024)/1024)
 def full(x,v): return I(np.full_like(x.lo,v))
@@ -140,7 +140,8 @@ def run(b0,b1,rmax=2.0,batch=50_000,maxdepth=60,verbose=True):
     print(f'b in [{b0},{b1}]: certified {total} boxes, max depth {maxd}, {time.time()-t0:.0f}s',flush=True)
     return True
 def main():
-    ok = all(run(a, b, verbose=False) for a, b in [(0.0, 0.085), (0.085, 0.17), (0.17, 0.255), (0.255, 0.34)])
+    # b >= C3/C4 = 0.3875 is analytic (branch 1 with Theorem K3); the box run covers b <= 0.388
+    ok = all(run(a, b, verbose=False) for a, b in [(0.0, 0.1), (0.1, 0.2), (0.2, 0.3), (0.3, 0.388)])
     print("ALL OK" if ok else "SOME CHECK FAILED")
     return ok
 
