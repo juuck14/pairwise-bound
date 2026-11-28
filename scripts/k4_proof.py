@@ -9,7 +9,8 @@ Run: python -m scripts.k4_proof   (10-65 minutes per b-range on one core, see re
 """
 import numpy as np, time, sys, os
 from scripts.c49_proof import I, imin, imax, dn, up
-C3=3.1; C4=8.0   # Theorem K3 gives Pbar_3 >= V_3/3.1; dividing by fl(3.1) >= 3.1 is safe (the c4 = 10 version used C3 = 3.4)
+C3=3.0; C4=8.0   # Theorem K3 (sharp): Pbar_3 >= V_3/3 (exact in floating point). The c4 = 8 run used C3 = 3.1 before this
+                 # change (dividing by fl(3.1) >= 3.1 was safe); the c4 = 10 version used C3 = 3.4
 # theta = j/1024, so theta^2, theta^3, theta^4 are exact in floating point
 TG=np.unique(np.round(np.concatenate([np.linspace(0.05,1,40),np.geomspace(0.05,1,30)])*1024)/1024)
 def full(x,v): return I(np.full_like(x.lo,v))
@@ -83,6 +84,15 @@ def stats(b,w1,w2,r,t):
     Elo=m*m2+(m+m2)*r+imax((r*r-m2*r)*0.5,0.0); Ehi=m*m2+(m+m2)*r+r*r*0.5
     E=imax(Elo+(Ehi-Elo)*t,0.0)      # true E >= Elo >= 0
     E1=imax(E-m*(mu-m),0.0); E2R=imax(E1-m2*(mu-m-m2),0.0)
+    # integrality: the rest (mass r) has entries <= m2, so e2(rest) >= k m2 (2r - (k+1) m2)/2 for every integer k >= 0
+    # (sum q^2 <= k m2^2 + (r - k m2)^2). Raise the lower ends of E2R = e2(rest), E1 = m2 r + e2(rest), E = m m2 + (m+m2) r + e2(rest).
+    k0=np.floor(((r.lo+r.hi)/2)/np.maximum((m2.lo+m2.hi)/2,1e-300))
+    cut=np.zeros_like(r.lo)
+    for dk in (-1.0,0.0,1.0):
+        kk=np.clip(k0+dk,0.0,2.0**40)
+        cut=np.maximum(cut,(m2*kk*(r*2.0-m2*(kk+1.0))*0.5).lo)
+    raise_lo=lambda X,v: I(np.maximum(X.lo,v),np.maximum(X.hi,v))   # true value >= v, so [max(lo,v), max(hi,v)] still contains it
+    E2R=raise_lo(E2R,cut); E1=raise_lo(E1,(m2*r).lo+cut); E=raise_lo(E,(m*m2+(m+m2)*r).lo+cut)
     return m,m2,mu,E,E1,E2R
 def G4_lower(b,w1,w2,r,t):
     one=full(b,1.0)
@@ -115,6 +125,7 @@ def G4_lower(b,w1,w2,r,t):
     cert=(t4*t4*C4>=6.0+1e-9)|((b*full(b,C4)).lo*t3*t3>=3.0+1e-9)
     g=np.where(cert,np.maximum(g,0.0),g)
     g=np.where(E1.lo>1.0,np.maximum(g,0.0),g)
+    g=np.where((b*full(b,C4)).lo>=C3,np.maximum(g,0.0),g)   # b >= C3/C4: C4 b Pbar_3(R) >= C4 b V_3(R)/C3 >= V_4(p)
     return g
 def run(b0,b1,rmax=2.0,batch=50_000,maxdepth=60,verbose=True,ckpt=None,ckpt_every=100):
     """ckpt: optional .npz path; the pending boxes and counters are saved every ckpt_every iterations (atomically)
@@ -153,7 +164,7 @@ def run(b0,b1,rmax=2.0,batch=50_000,maxdepth=60,verbose=True,ckpt=None,ckpt_ever
     print(f'b in [{b0},{b1}]: certified {total} boxes, max depth {maxd}, {t_prev+time.time()-t0:.0f}s',flush=True)
     return True
 def main():
-    # b >= C3/C4 = 0.3875 is analytic (branch 1 with Theorem K3); the box run covers b <= 0.388
+    # b >= C3/C4 = 0.375 is analytic (branch 1 with Theorem K3, sharp); the box run covers b <= 0.388
     ok = all(run(a, b, verbose=False) for a, b in [(0.0, 0.1), (0.1, 0.2), (0.2, 0.3), (0.3, 0.345), (0.345, 0.388)])
     print("ALL OK" if ok else "SOME CHECK FAILED")
     return ok
