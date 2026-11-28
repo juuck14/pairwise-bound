@@ -31,3 +31,4 @@ Independent AI review (2026-11-28): no error that could certify a box incorrectl
 
 Clean single run of the committed script (git 6be0b07, scripts/e3_single_j.py with the kappa coupling), one core, no resume:
 C=0.24, x-slabs [0, 1, 2, 3]: all boxes verified, 72726 boxes, largest bound 1.0000, depth 24, 3002s
+Same committed script at C = 0.23: all boxes verified, 2446 boxes, largest bound 0.9998, depth 12, 97s
