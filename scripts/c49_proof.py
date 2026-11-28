@@ -7,7 +7,7 @@ Computer-assisted parts of the proof of Lemma C (G >= 0 on the domain D):
                 and F >= 0 on Q (strip monotonicity + mean-value branch-and-bound).
   lp_sanity()   exact-LP sanity check of U/Pbar <= R* on random small instances (not part of the proof).
 Parts (i) mu >= 2 and (ii) mu <= 0.44 are analytic (see the notes), as is the reduction to C49_1 at b = 1.
-Run: python -m scripts.c49_proof [--quick]   (full run: tens of minutes; --quick: N checks and a partial box run)
+Run: python -m scripts.c49_proof [--quick]   (full run: long, see notes; --quick: N checks and the LP sanity check only)
 """
 import sys
 import time
