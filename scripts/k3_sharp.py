@@ -89,6 +89,10 @@ def G3_lower(mu, w, v, t):
     cert = ((b * C3MUL) - mx1 * mx1).lo >= 0
     # small mass (analytic, Theorem K): S1 <= 1 gives Pbar_3 >= e3/e1 >= E/3 (and c3 >= 3)
     cert = cert | (S1.hi <= 1.0)
+    # extended small mass (analytic): the theta = 1 triple packing is valid when S - S^2 + e2 >= 0 (singles) and
+    # S - e2 + e3/S <= 1 (total), and e3 <= S e2/3 makes the latter hold when e2 >= 1.5 (S - 1); its value is
+    # e3/S >= E/3 because 3 e3 = sum_i p_i e2(p_-i) >= S e2(p minus max) (e2(p_-i) >= e2(p_-max) since p_i + b <= S).
+    cert = cert | (((e2 - S1 * (S1 - 1.0)).lo >= 0) & ((e2 - (S1 - 1.0) * 1.5).lo >= 0))
     # Poisson face (exact): Theorem S with theta = 1 applies to p, so 3 Pbar_3(p) >= e2(p) = E + b mu >= E >= V3(p)
     cond1 = 1.0 - S1 + e2 * 2.0 / I(np.full_like(mu.lo, 3.0))
     cert = cert | (okE(S1, b) & (S1.hi <= 2.0) & (cond1.lo >= 1e-12))
