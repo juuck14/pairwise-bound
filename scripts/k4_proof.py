@@ -2,71 +2,115 @@
 
 Computer-assisted part: interval branch-and-bound proving Lemma K4 (c4*LB >= min(1,E1)) for b < 3.4/10, r <= 2;
 b >= 0.34 and E1 > 1 are reduced analytically (see the notes). Uses Theorems K3 and C49.
-Run: python -m scripts.k4_proof   (long: about an hour per b-range on one core; ranges can run in parallel)
+For each box the packing scale theta is chosen at the box centre in floating point (the best grid value and three
+smaller ones); any theta gives a valid bound, so this only affects speed. Interval arithmetic with outward rounding.
+Run: python -m scripts.k4_proof   (about 15-20 minutes per b-range on one core; ranges can run in parallel:
+     python -m scripts.k4_proof b0 b1)
 """
 import numpy as np, time, sys
 from scripts.c49_proof import I, imin, imax, dn, up
 C3=3.4; C4=10.0
-THETAS=np.unique(np.concatenate([np.linspace(0.05,1,40),np.geomspace(0.05,1,30)]))
+TG=np.unique(np.concatenate([np.linspace(0.05,1,40),np.geomspace(0.05,1,30)]))
 def full(x,v): return I(np.full_like(x.lo,v))
-def pk3(S,e2,Etop,mx):
-    best=np.zeros_like(S.lo); th_ok=np.zeros_like(S.lo); THREE=full(S,3.0)
-    P2=imax(S*S-e2*2.0,0.0)
-    for t in THETAS:
-        t=float(t); St=S*t; E2=e2*(t*t); Q2=P2*(t*t); M=mx*t
-        Sp=I(np.maximum(St.lo,1e-300),np.maximum(St.hi,1e-300))
-        sing=St-St*St+E2
-        e3hi=(St*E2*3.0-St*St*St+M*Q2)/THREE
-        tot=St-E2+e3hi/Sp
-        val=imax(St*(Etop*(t*t))/THREE,(St*E2*3.0-St*St*St+Q2*Q2/Sp)/THREE)/Sp
-        ok=(sing.lo>=1e-12)&(tot.hi<=1-1e-12)&(St.lo>0)
-        best=np.where(ok,np.maximum(best,val.lo),best); th_ok=np.where(ok,np.maximum(th_ok,t),th_ok)
-    return best,th_ok
-def pk4(S,e2,Etop2,mx):
-    """4-set packing; returns (value lower bound, largest certified theta)."""
-    best=np.zeros_like(S.lo); th_ok=np.zeros_like(S.lo); THREE=full(S,3.0); SIX=full(S,6.0); FOUR=full(S,4.0)
-    P2=imax(S*S-e2*2.0,0.0)
-    for t in THETAS:
-        t=float(t); St=S*t; E2=e2*(t*t); Q2=P2*(t*t); M=mx*t
-        if (E2.lo<=0).all(): continue
-        Sp=I(np.maximum(St.lo,1e-300),np.maximum(St.hi,1e-300)); E2p=I(np.maximum(E2.lo,1e-300),np.maximum(E2.hi,1e-300))
-        P3lo=Q2*Q2/Sp; P3hi=M*Q2
-        e3lo=imax((St*E2*3.0-St*St*St+P3lo)/THREE,0.0); e3hi=(St*E2*3.0-St*St*St+P3hi)/THREE
-        # min over x in [0,M] of f(x) = -x + 2 x^2 (S - x)/e2, on 8 sub-intervals
-        fmin=np.full_like(S.lo,np.inf)
-        for j in range(8):
-            X=I(M.lo*j/8,M.hi*(j+1)/8)   # covers [0, M.hi]
-            f=X*(-1.0)+X*X*(St-X)*2.0/E2p
-            fmin=np.minimum(fmin,f.lo)
-        sing=(1.0-St+e3lo*2.0/E2p).lo+fmin
-        P4lo=imax(P3lo*P3lo/I(np.maximum(Q2.lo,1e-300),np.maximum(Q2.hi,1e-300)),0.0)
-        e4a=St*e3hi/FOUR; e4b=(St*e3hi-E2*Q2+St*P3hi-P4lo)/FOUR
-        e4hi=np.minimum(e4a.hi,e4b.hi)
-        tot=(St-E2).hi+(I(e4hi,e4hi)*3.0/E2p).hi
-        val=(Etop2*(t*t))/SIX
-        ok=(sing>=1e-12)&(tot<=1-1e-12)&(E2.lo>0)
-        best=np.where(ok,np.maximum(best,val.lo),best); th_ok=np.where(ok,np.maximum(th_ok,t),th_ok)
-    return best,th_ok
-def G4_lower(b,w1,w2,r,t):
-    one=full(b,1.0)
+# ---------- float versions for choosing theta ----------
+def f_pk3(S,e2,Etop,mx,th):
+    St=S*th; E2=e2*th*th; Q2=np.maximum(S*S-2*e2,0)*th*th; M=mx*th
+    Sp=np.maximum(St,1e-300)
+    e3hi=(3*St*E2-St**3+M*Q2)/3; tot=St-E2+e3hi/Sp; sing=St-St*St+E2
+    val=np.maximum(St*Etop*th*th/3,(3*St*E2-St**3+Q2*Q2/Sp)/3)/Sp
+    return np.where((sing>=1e-9)&(tot<=1-1e-9)&(St>0),val,-1.0)
+def f_pk4(S,e2,Etop2,mx,th):
+    St=S*th; E2=e2*th*th; Q2=np.maximum(S*S-2*e2,0)*th*th; M=mx*th
+    Sp=np.maximum(St,1e-300); E2p=np.maximum(E2,1e-300)
+    P3lo=Q2*Q2/Sp; P3hi=M*Q2
+    e3lo=np.maximum((3*St*E2-St**3+P3lo)/3,0); e3hi=(3*St*E2-St**3+P3hi)/3
+    xs=np.linspace(0,1,9)[None,:]*M[...,None] if np.ndim(M) else np.linspace(0,1,9)*M
+    f=(-xs+2*xs*xs*(St[...,None]-xs)/E2p[...,None]).min(-1)
+    sing=1-St+2*e3lo/E2p+f
+    P4lo=np.where(Q2>0,P3lo*P3lo/np.maximum(Q2,1e-300),0)
+    e4hi=np.minimum(St*e3hi/4,(St*e3hi-E2*Q2+St*P3hi-P4lo)/4)
+    tot=St-E2+3*e4hi/E2p
+    return np.where((sing>=1e-9)&(tot<=1-1e-9)&(E2>0),Etop2*th*th/6,-1.0)
+def best_thetas(fn,args,k=2):
+    vals=np.stack([fn(*args,th) for th in TG],0)    # (T,N)
+    ib=np.argmax(vals,0)                            # best theta index per box (TG is increasing)
+    # the best theta and a few smaller ones (validity is more robust at smaller theta)
+    return [TG[np.clip(ib-d,0,len(TG)-1)] for d in (0,1,3,6)]
+# ---------- interval versions with per-box theta arrays ----------
+def i_pk3(S,e2,Etop,mx,t,X3hi=None):
+    THREE=full(S,3.0); P2=imax(S*S-e2*2.0,0.0)
+    St=S*t; E2=e2*(t*t); Q2=P2*(t*t); M=mx*t
+    Sp=I(np.maximum(St.lo,1e-300),np.maximum(St.hi,1e-300))
+    sing=St-St*St+E2; e3hi=(St*E2*3.0-St*St*St+M*Q2)/THREE
+    if X3hi is not None: e3hi=I(e3hi.lo,np.minimum(e3hi.hi,(X3hi*(t*t*t)).hi))
+    tot=St-E2+e3hi/Sp
+    tot=I(tot.lo,np.where(St.lo>=1e-300,tot.hi,np.inf))
+    tot_alt=St-E2*(2.0/3.0)   # 3e3 <= S e2 ; (2/3) rounds to nearest: compensate below
+    tot=I(tot.lo,np.minimum(tot.hi,up(tot_alt.hi+1e-15)))
+    val=imax(St*(Etop*(t*t))/THREE,(St*E2*3.0-St*St*St+Q2*Q2/Sp)/THREE)/Sp
+    ok=(sing.lo>=1e-12)&(tot.hi<=1-1e-12)&(St.lo>0)
+    return np.where(ok,val.lo,0.0), np.where(ok,t,0.0)
+def i_pk4(S,e2,Etop2,mx,t,X3lo=None,X3hi=None,X4hi=None):
+    THREE=full(S,3.0); SIX=full(S,6.0); FOUR=full(S,4.0); P2=imax(S*S-e2*2.0,0.0)
+    St=S*t; E2=e2*(t*t); Q2=P2*(t*t); M=mx*t
+    Sp=I(np.maximum(St.lo,1e-300),np.maximum(St.hi,1e-300)); E2p=I(np.maximum(E2.lo,1e-300),np.maximum(E2.hi,1e-300))
+    P3lo=Q2*Q2/Sp; P3hi=M*Q2
+    e3lo=imax((St*E2*3.0-St*St*St+P3lo)/THREE,0.0); e3hi=(St*E2*3.0-St*St*St+P3hi)/THREE
+    if X3lo is not None: e3lo=I(np.maximum(e3lo.lo,(X3lo*(t*t*t)).lo),np.maximum(e3lo.hi,(X3lo*(t*t*t)).lo))
+    if X3hi is not None: e3hi=I(e3hi.lo,np.minimum(e3hi.hi,(X3hi*(t*t*t)).hi))
+    fmin=np.full_like(S.lo,np.inf)
+    for j in range(8):
+        X=I(M.lo*j/8,M.hi*(j+1)/8)
+        f=X*(-1.0)+X*X*imax(St-X,0.0)*2.0/E2p   # every coordinate is <= S, so S - x >= 0
+        fmin=np.minimum(fmin,f.lo)
+    sing=(1.0-St+e3lo*2.0/E2p).lo+fmin
+    P4lo=imax(P3lo*P3lo/I(np.maximum(Q2.lo,1e-300),np.maximum(Q2.hi,1e-300)),0.0)
+    e4a=St*e3hi/FOUR; e4b=(St*e3hi-E2*Q2+St*P3hi-P4lo)/FOUR
+    e4hi=np.minimum(e4a.hi,e4b.hi)
+    if X4hi is not None: e4hi=np.minimum(e4hi,(X4hi*(t*t*t*t)).hi)
+    tot=(St-E2).hi+(I(e4hi,e4hi)*3.0/E2p).hi
+    tot=np.where(E2.lo>=1e-300,tot,np.inf)   # division form only where e2 is provably >= the guard
+    tot_alt=(St-E2+St*St*0.25).hi   # e4/e2 <= S^2/12 (scaled), so 3 e4/e2 <= S^2/4 ; no division
+    tot=np.minimum(tot,tot_alt)
+    val=(Etop2*(t*t))/SIX
+    ok=(sing>=1e-12)&(tot<=1-1e-12)   # if e2 = 0 then V4 = 0 and nothing is needed
+    return np.where(ok,val.lo,0.0), np.where(ok,t,0.0)
+def stats(b,w1,w2,r,t):
     m=b*w1; m2=m*w2; mu=m+m2+r
     Elo=m*m2+(m+m2)*r+imax((r*r-m2*r)*0.5,0.0); Ehi=m*m2+(m+m2)*r+r*r*0.5
-    E=Elo+(Ehi-Elo)*t
-    E1=imax(E-m*(mu-m),0.0); V4p=imin(E1,one)
-    E2R=imax(E1-m2*(mu-m-m2),0.0); V4R=imin(E2R,one)
-    p3a=(V4p/full(b,C3)).lo; p3b,th3=pk3(mu,E,E1,m)
-    P3R=np.maximum(p3a,p3b)
-    p4a=(V4R/full(b,C4)).lo; p4b,_=pk4(mu,E,E2R,m)
-    P4R=np.maximum(p4a,p4b)
+    E=imax(Elo+(Ehi-Elo)*t,0.0)      # true E >= Elo >= 0
+    E1=imax(E-m*(mu-m),0.0); E2R=imax(E1-m2*(mu-m-m2),0.0)
+    return m,m2,mu,E,E1,E2R
+def G4_lower(b,w1,w2,r,t):
+    one=full(b,1.0)
+    m,m2,mu,E,E1,E2R=stats(b,w1,w2,r,t)
+    c=lambda x:(x.lo+x.hi)/2
+    th3=best_thetas(f_pk3,(c(mu),c(E),c(E1),c(m)))
+    th4R=best_thetas(f_pk4,(c(mu),c(E),c(E2R),c(m)))
+    th4p=best_thetas(f_pk4,(c(b+mu),c(E+b*mu),c(E1),c(b)))
+    V4p=imin(E1,one); V4R=imin(E2R,one)
+    p3b=np.zeros_like(b.lo); t3=np.zeros_like(b.lo)
+    THREE=full(b,3.0); TWELVE=full(b,12.0)
+    rest=mu-m                                   # mass of R minus its top
+    # structured bounds without cancellation: e3(R) = m E1 + e3(R\m) <= m E1 + rest E1/3 ; e4(R) <= m rest E1/3 + rest^2 E1/12
+    R3lo=m*E1; R3hi=m*E1+rest*E1/THREE; R4hi=m*rest*E1/THREE+rest*rest*E1/TWELVE
+    # e3(p) = b E + e3(R) <= b E + mu E/3 ; e4(p) = b e3(R) + e4(R) <= b R3hi + R4hi
+    P3lo_=b*E; P3hi_=b*E+mu*E/THREE; P4hi_=b*R3hi+R4hi
+    for th in th3:
+        v,tt=i_pk3(mu,E,E1,m,th,X3hi=R3hi); p3b=np.maximum(p3b,v); t3=np.maximum(t3,tt)
+    p4R=np.zeros_like(b.lo)
+    for th in th4R:
+        v,_=i_pk4(mu,E,E2R,m,th,X3lo=R3lo,X3hi=R3hi,X4hi=R4hi); p4R=np.maximum(p4R,v)
+    top=np.zeros_like(b.lo); t4=np.zeros_like(b.lo)
+    for th in th4p:
+        v,tt=i_pk4(b+mu,E+b*mu,E1,b,th,X3lo=P3lo_,X3hi=P3hi_,X4hi=P4hi_); top=np.maximum(top,v); t4=np.maximum(t4,tt)
+    P3R=np.maximum((V4p/full(b,C3)).lo,p3b)
+    P4R=np.maximum((V4R/full(b,C4)).lo,p4R)
     branch=dn((b*I(P3R,P3R)).lo+((one-b)*I(P4R,P4R)).lo)
-    top,th4=pk4(b+mu,E+b*mu,E1,b)
     LB=np.maximum(branch,top)
     g=dn(dn(C4*LB)-V4p.hi)
-    # non-cancellation certificates as E1 -> 0 (V4 <= E1):
-    cert_top=(th4*th4*C4>=6.0+1e-9)                       # c4*theta^2*E1/6 >= E1
-    cert_br=((b*full(b,C4)).lo*th3*th3>=3.0+1e-9)          # c4*b*theta^2*E1/3 >= E1
-    g=np.where(cert_top|cert_br,np.maximum(g,0.0),g)
-    # region E1 > 1 is reduced by scaling (not needed); boxes entirely there are certified
+    cert=(t4*t4*C4>=6.0+1e-9)|((b*full(b,C4)).lo*t3*t3>=3.0+1e-9)
+    g=np.where(cert,np.maximum(g,0.0),g)
     g=np.where(E1.lo>1.0,np.maximum(g,0.0),g)
     return g
 def run(b0,b1,rmax=2.0,batch=50_000,maxdepth=60,verbose=True):
