@@ -7,9 +7,9 @@ smaller ones); any theta gives a valid bound, so this only affects speed. Interv
 Run: python -m scripts.k4_proof   (10-65 minutes per b-range on one core, see results/k4_branch_and_bound.txt; ranges can run in parallel:
      python -m scripts.k4_proof b0 b1)
 """
-import numpy as np, time, sys
+import numpy as np, time, sys, os
 from scripts.c49_proof import I, imin, imax, dn, up
-C3=3.1; C4=8.0   # C3 = fl(3.1) <= 3.1 is the constant certified by scripts/k3_proof.py (the c4 = 10 version used C3 = 3.4)
+C3=3.1; C4=8.0   # Theorem K3 gives Pbar_3 >= V_3/3.1; dividing by fl(3.1) >= 3.1 is safe (the c4 = 10 version used C3 = 3.4)
 # theta = j/1024, so theta^2, theta^3, theta^4 are exact in floating point
 TG=np.unique(np.round(np.concatenate([np.linspace(0.05,1,40),np.geomspace(0.05,1,30)])*1024)/1024)
 def full(x,v): return I(np.full_like(x.lo,v))
@@ -116,11 +116,20 @@ def G4_lower(b,w1,w2,r,t):
     g=np.where(cert,np.maximum(g,0.0),g)
     g=np.where(E1.lo>1.0,np.maximum(g,0.0),g)
     return g
-def run(b0,b1,rmax=2.0,batch=50_000,maxdepth=60,verbose=True):
-    t0=time.time()
-    gb=np.linspace(b0,b1,9); u=np.linspace(0,1,4); gr=np.linspace(0,rmax,9)
-    B=np.array([[gb[i],gb[i+1],u[j],u[j+1],u[k],u[k+1],gr[l],gr[l+1],u[q],u[q+1]] for i in range(8) for j in range(3) for k in range(3) for l in range(8) for q in range(3)])
-    depth=np.zeros(len(B),int); total=0; it=0; maxd=0
+def run(b0,b1,rmax=2.0,batch=50_000,maxdepth=60,verbose=True,ckpt=None,ckpt_every=100):
+    """ckpt: optional .npz path; the pending boxes and counters are saved every ckpt_every iterations (atomically)
+    and a run resumes from the file if it exists. The certified set is the same: every box is either certified,
+    or pending in the saved queue."""
+    t0=time.time(); t_prev=0.0
+    if ckpt and os.path.exists(ckpt):
+        z=np.load(ckpt)
+        assert float(z['b0'])==b0 and float(z['b1'])==b1 and float(z['rmax'])==rmax, 'checkpoint is for another range'
+        B=z['B']; depth=z['depth']; total=int(z['total']); it=int(z['it']); maxd=int(z['maxd']); t_prev=float(z['elapsed'])
+        print(f'  resumed from {ckpt}: it {it}, certified {total}, queue {len(B)}, {t_prev:.0f}s before',flush=True)
+    else:
+        gb=np.linspace(b0,b1,9); u=np.linspace(0,1,4); gr=np.linspace(0,rmax,9)
+        B=np.array([[gb[i],gb[i+1],u[j],u[j+1],u[k],u[k+1],gr[l],gr[l+1],u[q],u[q+1]] for i in range(8) for j in range(3) for k in range(3) for l in range(8) for q in range(3)])
+        depth=np.zeros(len(B),int); total=0; it=0; maxd=0
     while len(B):
         take=B[-batch:]; dt=depth[-batch:]; B=B[:-batch] if len(B)>batch else B[:0]; depth=depth[:-batch] if len(depth)>batch else depth[:0]
         it+=1
@@ -136,18 +145,23 @@ def run(b0,b1,rmax=2.0,batch=50_000,maxdepth=60,verbose=True):
                 sel=k==kk; mid=(bad[sel,2*kk]+bad[sel,2*kk+1])/2
                 lo[sel,2*kk+1]=mid; hi[sel,2*kk]=mid
             B=np.concatenate([B,lo,hi]); depth=np.concatenate([depth,bd+1,bd+1])
-        if verbose and it%50==0: print(f'  it {it}: certified {total}, queue {len(B)}, depth {maxd}, b_lo_pending {B[:,0].min() if len(B) else b1:.4f}, b_hi_pending {B[:,1].max() if len(B) else b0:.4f}, {time.time()-t0:.0f}s',flush=True)
-    print(f'b in [{b0},{b1}]: certified {total} boxes, max depth {maxd}, {time.time()-t0:.0f}s',flush=True)
+        if verbose and it%50==0: print(f'  it {it}: certified {total}, queue {len(B)}, depth {maxd}, b_lo_pending {B[:,0].min() if len(B) else b1:.4f}, b_hi_pending {B[:,1].max() if len(B) else b0:.4f}, {t_prev+time.time()-t0:.0f}s',flush=True)
+        if ckpt and it%ckpt_every==0:
+            tmp=ckpt+'.tmp.npz'
+            np.savez(tmp,B=B,depth=depth,total=total,it=it,maxd=maxd,elapsed=t_prev+time.time()-t0,b0=b0,b1=b1,rmax=rmax)
+            os.replace(tmp,ckpt)
+    print(f'b in [{b0},{b1}]: certified {total} boxes, max depth {maxd}, {t_prev+time.time()-t0:.0f}s',flush=True)
     return True
 def main():
     # b >= C3/C4 = 0.3875 is analytic (branch 1 with Theorem K3); the box run covers b <= 0.388
-    ok = all(run(a, b, verbose=False) for a, b in [(0.0, 0.1), (0.1, 0.2), (0.2, 0.3), (0.3, 0.388)])
+    ok = all(run(a, b, verbose=False) for a, b in [(0.0, 0.1), (0.1, 0.2), (0.2, 0.3), (0.3, 0.345), (0.345, 0.388)])
     print("ALL OK" if ok else "SOME CHECK FAILED")
     return ok
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 3:
-        run(float(sys.argv[1]), float(sys.argv[2]))
+    if len(sys.argv) in (3, 4):
+        ok = run(float(sys.argv[1]), float(sys.argv[2]), ckpt=sys.argv[3] if len(sys.argv) == 4 else None)
+        raise SystemExit(0 if ok else 1)
     else:
         raise SystemExit(0 if main() else 1)
