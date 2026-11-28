@@ -1,0 +1,127 @@
+"""Sharp Theorem K3 attempt (notes/proofs/k3.md, remarks): V_3(p) <= 3 * Pbar(n,3,p) for all p.
+
+Same induction and box variables as scripts/k3_proof.py (certified constant 3.1), with three changes:
+  - the decomposition threshold of (K5) is 0.23 (C63(e), scripts/e3_single_j.py) instead of 0.21;
+  - exact certificate on the Poisson face: if Theorem S applies to p itself with theta = 1
+    (b <= 0.23 S1, S1 <= 2, 1 - S1 + 2 e2/3 >= 0), then 3 Pbar_3(p) >= e2(p) = E + b mu >= E >= V_3(p);
+  - structured e3 lower bounds: e3(p) = b E + e3(R) >= b E + m E_R and e3(R) >= m E_R.
+Analytic outside the box range: mu <= 0.66 (then S1 <= 1, or b > 0.34 >= 1/3 and the scaling certificate applies)
+and mu >= 6.61 (packing with theta = 2/(S+b): 2*3*mu(mu-1) >= 3(mu+2)^2 iff mu^2 - 6 mu - 4 >= 0 iff mu >= 3+sqrt(13) = 6.6056).
+Run: python -m scripts.k3_sharp [mu0 mu1]
+"""
+import numpy as np, time, sys
+from scripts.c49_proof import I, imin, imax, dn, up
+from scripts.k3_proof import RHI, THETAS
+
+import os
+# constant to certify (decimal string, env K3_C3; default 3 = sharp). Multiply by a float <= c3, divide (induction hypothesis) by a float >= c3.
+C3_STR = os.environ.get("K3_C3", "3.0")
+_f = float(C3_STR)
+C3MUL = _f if C3_STR in ("3", "3.0") else float(np.nextafter(_f, -np.inf))
+C3DIV = _f if C3_STR in ("3", "3.0") else float(np.nextafter(_f, np.inf))
+E3C_NUM, E3C_DEN = 23.0, 100.0   # decomposition threshold 0.23 = 23/100 (exact integers in the test mx*100 <= S*23)
+
+
+def pk(S, e2, Etop, mx, e3s=None):
+    """triple-packing lower bound (as in k3_proof.pk), with an optional extra lower bound e3s of e3(q) (unscaled)"""
+    THREE = I(np.full_like(S.lo, 3.0))
+    best = np.zeros_like(S.lo)
+    P2 = imax(S * S - e2 * 2.0, 0.0)
+    for th in THETAS:
+        t = float(th)
+        St = S * t; E2 = e2 * (t * t); Q2 = P2 * (t * t); M = mx * t
+        if (St.lo <= 0).all():
+            continue
+        Spos = I(np.maximum(St.lo, 1e-300), np.maximum(St.hi, 1e-300))
+        sing = St - St * St + E2
+        e3hi = (St * E2 * 3.0 - St * St * St + M * Q2) / THREE
+        tot = St - E2 + e3hi / Spos
+        e3lo = imax(St * (Etop * (t * t)) / THREE, (St * E2 * 3.0 - St * St * St + Q2 * Q2 / Spos) / THREE)
+        if e3s is not None:
+            e3lo = imax(e3lo, e3s * (t * t * t))       # theta = j/1024, so t^3 is exact
+        val = e3lo / Spos
+        ok = (sing.lo >= 1e-12) & (tot.hi <= 1 - 1e-12) & (St.lo > 0)
+        best = np.where(ok, np.maximum(best, val.lo), best)
+    return best
+
+
+def okE(S, mx):
+    return (mx * E3C_DEN - S * E3C_NUM).hi <= 0
+
+
+def thS(S, e2, mx):
+    """Theorem S + C63(e): max <= 0.23 S, theta S <= 2, 1 - theta S + 2 theta^2 e2/3 >= 0  =>  Pbar_3 >= theta^2 e2/3"""
+    best = np.zeros_like(S.lo)
+    ok0 = okE(S, mx)
+    THREE = I(np.full_like(S.lo, 3.0))
+    for th in THETAS:
+        t = float(th); St = S * t; E2 = e2 * (t * t)
+        cond = (1.0 - St + E2 * 2.0 / THREE)
+        ok = ok0 & (St.hi <= 2.0) & (cond.lo >= 1e-12)
+        best = np.where(ok, np.maximum(best, (E2 / THREE).lo), best)
+    return best
+
+
+def G3_lower(mu, w, v, t):
+    one = I(np.ones_like(mu.lo))
+    m = w * imin(mu, 1.0); b = m + (one - m) * v
+    E = (mu - m) * (mu + t * m) * 0.5
+    V3p = imin(E, one)
+    UR = imin(E, mu * 0.5, one)
+    mx1 = imax(mu, 1.0)
+    P2R = imax(UR / I(np.full_like(mu.lo, RHI)), E / (mx1 * mx1))
+    ER = imax(E - m * (mu - m), 0.0); V3R = imin(ER, one)
+    e3R = m * ER                                   # e3(R) >= m e2(R minus m)
+    P3R_lo = np.maximum.reduce([(V3R / I(np.full_like(mu.lo, C3DIV))).lo, pk(mu, E, ER, m, e3R), thS(mu, E, m)])
+    branch = dn((b * P2R).lo + ((one - b) * I(P3R_lo, P3R_lo)).lo)
+    S1 = b + mu; e2 = E + b * mu
+    e3p = b * E + e3R                              # e3(p) = b e2(R) + e3(R)
+    top = np.maximum(pk(S1, e2, E, b, e3p), thS(S1, e2, b))
+    LB = np.maximum(branch, top)
+    g = dn(dn(C3MUL * LB) - V3p.hi)
+    # certificate 2 (E -> 0): LB >= b E / max(1,mu)^2 and V3 <= E, so G3 >= E (3b - max(1,mu)^2)/max(1,mu)^2
+    cert = ((b * C3MUL) - mx1 * mx1).lo >= 0
+    # small mass (analytic, Theorem K): S1 <= 1 gives Pbar_3 >= e3/e1 >= E/3 (and c3 >= 3)
+    cert = cert | (S1.hi <= 1.0)
+    # Poisson face (exact): Theorem S with theta = 1 applies to p, so 3 Pbar_3(p) >= e2(p) = E + b mu >= E >= V3(p)
+    cond1 = 1.0 - S1 + e2 * 2.0 / I(np.full_like(mu.lo, 3.0))
+    cert = cert | (okE(S1, b) & (S1.hi <= 2.0) & (cond1.lo >= 1e-12))
+    return np.where(cert, np.maximum(g, 0.0), g)
+
+
+def run(mu0, mu1, batch=100_000, maxdepth=60, verbose=False):
+    t0 = time.time()
+    g = np.linspace(mu0, mu1, 25); u = np.linspace(0, 1, 5)
+    B = np.array([[g[i], g[i + 1], u[j], u[j + 1], u[k], u[k + 1], u[l], u[l + 1]] for i in range(24) for j in range(4) for k in range(4) for l in range(4)])
+    depth = np.zeros(len(B), int); total = 0; it = 0; maxd = 0
+    while len(B):
+        take = B[-batch:]; dt = depth[-batch:]; B = B[:-batch] if len(B) > batch else B[:0]; depth = depth[:-batch] if len(depth) > batch else depth[:0]
+        it += 1
+        gl = G3_lower(I(take[:, 0], take[:, 1]), I(take[:, 2], take[:, 3]), I(take[:, 4], take[:, 5]), I(take[:, 6], take[:, 7]))
+        ok = gl >= 0; total += ok.sum(); bad = take[~ok]; bd = dt[~ok]
+        if len(bad):
+            if bd.max() > maxdepth:
+                i = int(np.argmax(bd)); print('FAIL', bad[i], gl[~ok][i], flush=True); return False
+            maxd = max(maxd, bd.max() + 1)
+            wid = np.stack([(bad[:, 1] - bad[:, 0]) / 4, bad[:, 3] - bad[:, 2], bad[:, 5] - bad[:, 4], bad[:, 7] - bad[:, 6]], 1)
+            k = np.argmax(wid, 1); lo = bad.copy(); hi = bad.copy()
+            for kk in range(4):
+                sel = k == kk; mid = (bad[sel, 2 * kk] + bad[sel, 2 * kk + 1]) / 2
+                lo[sel, 2 * kk + 1] = mid; hi[sel, 2 * kk] = mid
+            B = np.concatenate([B, lo, hi]); depth = np.concatenate([depth, bd + 1, bd + 1])
+        if it % 100 == 0 and verbose:
+            print(f'  it {it}: certified {total}, queue {len(B)}, depth {maxd}, mu_lo_pending {B[:,0].min() if len(B) else mu1:.4f}, {time.time()-t0:.0f}s', flush=True)
+    print(f'c3={C3_STR}, mu in [{mu0},{mu1}]: certified {total} boxes, max depth {maxd}, {time.time()-t0:.0f}s', flush=True)
+    return True
+
+
+def main():
+    ok = all(run(a, b) for a, b in [(0.66, 1.2), (1.2, 1.6), (1.6, 2.4), (2.4, 6.7)])
+    print("ALL OK" if ok else "SOME CHECK FAILED")
+    return ok
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 3:
+        raise SystemExit(0 if run(float(sys.argv[1]), float(sys.argv[2]), verbose=True) else 1)
+    raise SystemExit(0 if main() else 1)

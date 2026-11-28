@@ -5,8 +5,8 @@ Rigorous check of the first-zero criterion (E3-R) with J = {j}, j = the largest 
     kappa = W_ij/(1 + h_j),  c_r = W_ir - kappa*W_jr,  R = all coordinates except i, j,
 for every p with S = 1, max p <= C and every i.  Variables: x = p_i, y = p_j, and the weighted measure
 nu = sum_{r in R} p_r delta_{p_r} on [0, y] with mass rho = 1 - x - y, moments Mr = sum p_r^2, Tr = sum p_r^3.
-  - h_j = x/(1-2y-2x) + int g_y dnu, g_y(z) = 1/(1-2y-2z) convex increasing:
-      lower bound by Jensen (rho g_y(Mr/rho)); upper bound by the chord of g_yb on [0, yb].
+  - h_j = x/(1-2y-2x) + int g_y dnu, g_y(z) = 1/(1-2y-2z) with g''' > 0:
+      lower bound by Jensen and by the Hermite interpolant at 0, s, s; upper bound by the Hermite interpolant of g_yb at t, t, yb.
   - h_r >= x/(1-2z-2x) + y/(1-2z-2y) + Jensen bound for the rest of nu (mass rho - z, first moment Mr - z^2).
   - sum_r p_r Phi(p_r) <= L0 rho + l1 Mr + l2 Tr whenever L0 + l1 z + l2 z^2 >= Phi(z) on [0, yb]
     (checked cell by cell with interval upper bounds of Phi; the slack is added to L0).
@@ -20,7 +20,8 @@ from scipy.optimize import linprog
 
 iv.dps = 30
 mp.mp.dps = 30
-C = mp.mpf(sys.argv[1]) if (__name__ == "__main__" and len(sys.argv) > 1) else mp.mpf("0.23")
+# C is the upper end of the decimal's enclosure, so the check covers max p <= C exactly (mp.mpf('0.23') rounds down)
+C = mp.mpf(iv.mpf(sys.argv[1] if (__name__ == "__main__" and len(sys.argv) > 1) else "0.23").b)
 NZ = 60
 ONE = iv.mpf(1)
 TWO = iv.mpf(2)
@@ -68,8 +69,8 @@ def box_bound(xa, xb, ya, yb, Ma, Mb, Ta, Tb):
         gs = ONE / (cc - TWO * iv.mpf(s_)); dgs = TWO / (cc - TWO * iv.mpf(s_)) ** 2; g0 = ONE / cc
         K2 = (g0 - gs + dgs * iv.mpf(s_)) / iv.mpf(s_) ** 2
         J_lo = max(J_lo, lo(rho * (gs - dgs * iv.mpf(s_) + K2 * iv.mpf(s_) ** 2) + Mr * (dgs - TWO * K2 * iv.mpf(s_)) + Tr * K2))
-    hj_lo = gx_lo + J_lo
-    hj_hi = gx_hi + ch_hi
+    hj_lo = lo(iv.mpf(gx_lo) + iv.mpf(J_lo))
+    hj_hi = hi(iv.mpf(gx_hi) + iv.mpf(ch_hi))
     # kappa = y/((1-2x-2y)(1+h_j)): y/(1-2x-2y) increasing in x, y
     k_lo = lo(iv.mpf(ya) / ((ONE - TWO * iv.mpf(xa) - TWO * iv.mpf(ya)) * (ONE + iv.mpf(hj_hi))))
     k_hi = hi(iv.mpf(yb) / ((ONE - TWO * iv.mpf(xb) - TWO * iv.mpf(yb)) * (ONE + iv.mpf(hj_lo))))
@@ -78,10 +79,10 @@ def box_bound(xa, xb, ya, yb, Ma, Mb, Ta, Tb):
     for k in range(NZ):
         z0 = yb * (1 - (mp.mpf(NZ - k) / NZ) ** 2)
         z1 = yb if k == NZ - 1 else yb * (1 - (mp.mpf(NZ - k - 1) / NZ) ** 2)
-        if z0 * z0 > Mb:                  # an atom z needs z^2 <= Mr
+        if lo(iv.mpf(z0) * iv.mpf(z0)) > Mb:   # an atom z needs z^2 <= Mr
             continue
         Z = iv.mpf([z0, z1])
-        a_up = hi(ONE / (ONE - TWO * iv.mpf(xb) - TWO * iv.mpf(z1))) - lo(iv.mpf(k_lo) / (ONE - TWO * iv.mpf(ya) - TWO * iv.mpf(z0)))
+        a_up = hi(ONE / (ONE - TWO * iv.mpf(xb) - TWO * iv.mpf(z1)) - iv.mpf(k_lo) / (ONE - TWO * iv.mpf(ya) - TWO * iv.mpf(z0)))
         if a_up <= 0:
             cells.append((z0, z1, mp.mpf(0)))
             continue
@@ -128,8 +129,8 @@ def box_bound(xa, xb, ya, yb, Ma, Mb, Ta, Tb):
         qv = [lo(iv.mpf(l0) + iv.mpf(l1) * iv.mpf(z) + iv.mpf(l2) * iv.mpf(z) ** 2) for z in (z0, z1)]
         if l2 > 0 and z0 < -l1 / (2 * l2) < z1:          # interior vertex of a convex quadratic
             qv.append(lo(iv.mpf(l0) - iv.mpf(l1) ** 2 / (4 * iv.mpf(l2))))
-        slack = max(slack, pu - min(qv))
-    L0 = l0 + slack + mp.mpf("1e-25")   # covers the round-to-nearest error of mp arithmetic in slack/L0
+        slack = max(slack, hi(iv.mpf(pu) - iv.mpf(min(qv))))
+    L0 = hi(iv.mpf(l0) + iv.mpf(slack))
     outer = hi(iv.mpf(L0) * rho + iv.mpf(l1) * Mr + iv.mpf(l2) * Tr)
     return min(fb, mp.mpf(hi(iv.mpf(k_hi) + iv.mpf(outer))))
 
