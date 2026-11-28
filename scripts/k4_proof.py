@@ -4,14 +4,17 @@ Computer-assisted part: interval branch-and-bound proving Lemma K4 (c4*LB >= min
 b >= 0.34 and E1 > 1 are reduced analytically (see the notes). Uses Theorems K3 and C49.
 For each box the packing scale theta is chosen at the box centre in floating point (the best grid value and three
 smaller ones); any theta gives a valid bound, so this only affects speed. Interval arithmetic with outward rounding.
-Run: python -m scripts.k4_proof   (about 15-20 minutes per b-range on one core; ranges can run in parallel:
+Run: python -m scripts.k4_proof   (10-65 minutes per b-range on one core, see results/k4_branch_and_bound.txt; ranges can run in parallel:
      python -m scripts.k4_proof b0 b1)
 """
 import numpy as np, time, sys
 from scripts.c49_proof import I, imin, imax, dn, up
-C3=3.4; C4=10.0
-TG=np.unique(np.concatenate([np.linspace(0.05,1,40),np.geomspace(0.05,1,30)]))
+C3=3.4; C4=10.0   # C3 = fl(3.4) <= 3.4 is exactly the constant certified by scripts/k3_proof.py
+# theta = j/1024, so theta^2, theta^3, theta^4 are exact in floating point
+TG=np.unique(np.round(np.concatenate([np.linspace(0.05,1,40),np.geomspace(0.05,1,30)])*1024)/1024)
 def full(x,v): return I(np.full_like(x.lo,v))
+# Note: divisions by the 1e-300 guard can overflow to inf and occasionally give NaN. NaN propagates through
+# np.maximum/np.minimum and fails every comparison, so such a box is never certified (it is only split again).
 # ---------- float versions for choosing theta ----------
 def f_pk3(S,e2,Etop,mx,th):
     St=S*th; E2=e2*th*th; Q2=np.maximum(S*S-2*e2,0)*th*th; M=mx*th

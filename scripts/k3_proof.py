@@ -9,7 +9,8 @@ from scripts.c49_proof import I, imin, imax, dn, up
 C3=3.4
 RLO=np.nextafter(1.5071411506052476,-np.inf)       # <= R*  (P2R uses U(R)/R*: larger R* gives smaller bound, so use an upper bound!)
 RHI=np.nextafter(1.5071411506052477,np.inf)        # >= R*
-THETAS=np.unique(np.concatenate([np.linspace(0.05,1,40),np.geomspace(0.05,1,30)]))
+# theta = j/1024, so theta^2 and theta^3 are exact in floating point
+THETAS=np.unique(np.round(np.concatenate([np.linspace(0.05,1,40),np.geomspace(0.05,1,30)])*1024)/1024)
 THREE=None  # set below
 def zeros(x): return I(np.zeros_like(x.lo))
 def _three(x): return I(np.full_like(x.lo,3.0))
