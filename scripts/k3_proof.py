@@ -1,12 +1,12 @@
 """Theorem K3 (notes/proofs/k3.md): V_3(p) = min(1, e2(p minus its largest entry)) <= 3.4 * Pbar(n,3,p) for all p.
 
-Computer-assisted part: interval branch-and-bound proving Lemma K3 (c3*LB - min(1,E) >= 0) for mu in [0.7, 5.6];
-the cases mu <= 0.7 and mu >= 5.6 are analytic (see the notes). Uses Theorem C49 for the k = 2 branch.
+Computer-assisted part: interval branch-and-bound proving Lemma K3 (c3*LB - min(1,E) >= 0, c3 = 3.2) for mu in [0.68, 6.2];
+the cases mu <= 0.68 and mu >= 6.0 are analytic (see the notes). Uses Theorem C49 for the k = 2 branch.
 Run: python -m scripts.k3_proof   (about a minute on one core)
 """
 import numpy as np, time, sys
 from scripts.c49_proof import I, imin, imax, dn, up
-C3=3.4
+C3=3.2   # certified constant (Theorem K3); the earlier version without the Theorem S bound certified 3.4
 RLO=np.nextafter(1.5071411506052476,-np.inf)       # <= R*  (P2R uses U(R)/R*: larger R* gives smaller bound, so use an upper bound!)
 RHI=np.nextafter(1.5071411506052477,np.inf)        # >= R*
 # theta = j/1024, so theta^2 and theta^3 are exact in floating point
@@ -34,6 +34,18 @@ def pk(S,e2,Etop,mx):
         ok=(sing.lo>=1e-12)&(tot.hi<=1-1e-12)&(St.lo>0)
         best=np.where(ok,np.maximum(best,val.lo),best)
     return best
+def thS(S,e2,mx):
+    """Theorem S (exactness.md §4) with the triangle decomposition of C63(b): if max <= S/5 (scale invariant),
+    theta*S <= 2 (so every LOO <= 2) and 1 - theta*S + 2 theta^2 e2/3 >= 0, then Pbar_3 >= Pbar_3(theta q) = theta^2 e2/3."""
+    best=np.zeros_like(S.lo)
+    okE=(mx*5.0-S).hi<=0
+    THREE=I(np.full_like(S.lo,3.0))
+    for th in THETAS:
+        t=float(th); St=S*t; E2=e2*(t*t)
+        cond=(1.0-St+E2*2.0/THREE)
+        ok=okE&(St.hi<=2.0)&(cond.lo>=1e-12)
+        best=np.where(ok,np.maximum(best,(E2/THREE).lo),best)
+    return best
 def G3_lower(mu,w,v,t):
     one=I(np.ones_like(mu.lo))
     m=w*imin(mu,1.0); b=m+(one-m)*v
@@ -43,10 +55,10 @@ def G3_lower(mu,w,v,t):
     mx1=imax(mu,1.0)
     P2R=imax(UR/I(np.full_like(mu.lo,RHI)), E/(mx1*mx1))
     ER=imax(E-m*(mu-m),0.0); V3R=imin(ER,one)
-    P3R_lo=np.maximum((V3R/I(np.full_like(mu.lo,C3))).lo, pk(mu,E,ER,m))
+    P3R_lo=np.maximum.reduce([(V3R/I(np.full_like(mu.lo,C3))).lo, pk(mu,E,ER,m), thS(mu,E,m)])
     branch=dn((b*P2R).lo + ((one-b)*I(P3R_lo,P3R_lo)).lo)   # b,(1-b)>=0; sum rounded down
     S1=b+mu; e2=E+b*mu
-    top=pk(S1,e2,E,b)
+    top=np.maximum(pk(S1,e2,E,b),thS(S1,e2,b))
     LB=np.maximum(branch,top)
     g=dn(dn(C3*LB) - V3p.hi)
     # second certificate (no cancellation as E -> 0): V3 <= E and LB >= b*E/max(1,mu)^2, so G3 >= E*(C3*b - max(1,mu)^2)/max(1,mu)^2
@@ -76,7 +88,8 @@ def run(mu0,mu1,batch=100_000,maxdepth=60,verbose=False):
     print(f'mu in [{mu0},{mu1}]: certified {total} boxes, max depth {maxd}, {time.time()-t0:.0f}s',flush=True)
     return True
 def main():
-    ok = all(run(a, b) for a, b in [(0.7, 1.2), (1.2, 1.6), (1.6, 2.4), (2.4, 5.6)])
+    # analytic outside: mu <= 0.68 (then b >= 0.32 >= 1/C3 or S1 <= 1) and mu >= 6.0 (packing with theta = 2/(S+b))
+    ok = all(run(a, b) for a, b in [(0.68, 1.2), (1.2, 1.6), (1.6, 2.4), (2.4, 6.2)])
     print("ALL OK" if ok else "SOME CHECK FAILED")
     return ok
 
