@@ -371,3 +371,26 @@ def test_e3_two_moment_021():
     """C63(d): the explicit triangle decomposition is valid for max p <= 0.21 S (interval branch-and-bound, ~35 s)."""
     from scripts.e3_two_moment import run
     assert run()
+
+
+def test_e3_single_j_spot():
+    """C63(e) spot check: the rigorous single-J box bound dominates the true first-zero criterion and is < 1 (max p <= 0.23 S)."""
+    import numpy as np, mpmath as mp
+    from scripts import e3_single_j as E
+    rng = np.random.default_rng(3); C = 0.23; checked = 0
+    for _ in range(12):
+        n = int(rng.integers(5, 10)); k = int(rng.integers(0, 4))
+        big = C * (1 - rng.random(k) * 0.05); rest = 1 - big.sum()
+        w = rng.dirichlet(np.ones(n - k)) * rest
+        if w.max() > C:
+            continue
+        p = np.concatenate([big, w]); p = p / p.sum()
+        D = 1 - 2 * p[:, None] - 2 * p[None, :]; W = p[None, :] / D; np.fill_diagonal(W, 0); h = W.sum(1)
+        for i in range(len(p)):
+            others = [l for l in range(len(p)) if l != i]; j = max(others, key=lambda l: p[l]); R = [r for r in others if r != j]
+            kap = W[i, j] / (1 + h[j]); c = W[i, R] - kap * W[j, R]; val = kap + (np.maximum(c, 0) / (1 + h[R])).sum()
+            x, y, Mr, Tr = p[i], p[j], (p[R] ** 2).sum(), (p[R] ** 3).sum(); e = 1e-7
+            bd = E.box_bound(*[mp.mpf(v) for v in (max(x - e, 0), x + e, max(y - e, 0), y + e, max(Mr - e, 0), Mr + e, max(Tr - e, 0), Tr + e)])
+            assert val <= float(bd) < 1
+            checked += 1
+    assert checked > 20
