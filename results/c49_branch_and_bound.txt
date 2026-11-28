@@ -1,0 +1,5 @@
+# C49 Lemma C, part (iii): interval branch-and-bound runs (2026-11-28), python3 c49bb.py mu0 mu1 (= scripts/c49_proof.bb_region)
+mu in [0.44, 0.6]: certified 1354148 boxes, 0 boxes inside N, max depth 23, 4s
+mu in [0.6, 0.75]: certified 1109437191 boxes, 18809687 boxes inside N, max depth 43, 2542s
+mu in [0.75, 1.2]: certified 227837174 boxes, 0 boxes inside N, max depth 37, 469s
+mu in [1.2, 2.0]: certified 741607 boxes, 0 boxes inside N, max depth 26, 2s
