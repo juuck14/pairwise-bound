@@ -68,6 +68,24 @@ def thS(S, e2, mx):
     return best
 
 
+def thS_reduced(mu, E, m, b):
+    """OR-monotonicity + Theorem S on p' = p with its largest entry b lowered to b' = min(b, K mu), K <= c/(1-c):
+    then b' <= c (b' + mu) by construction, and if also m <= c (b' + mu) the decomposition applies to p'.
+    Pbar_3(p) >= Pbar_3(p') >= theta^2 e2(p')/3 with e2(p') = E + b' mu, while V_3(p) = min(1, E) does not involve b."""
+    Klo = (I(np.full_like(mu.lo, E3C_NUM)) / I(np.full_like(mu.lo, E3C_DEN - E3C_NUM))).lo   # <= c/(1-c)
+    bp = imin(b, mu * Klo)
+    S = bp + mu; e2 = E + bp * mu
+    ok0 = (m * E3C_DEN - S * E3C_NUM).hi <= 0
+    best = np.zeros_like(mu.lo)
+    THREE = I(np.full_like(mu.lo, 3.0))
+    for th in THETAS:
+        t = float(th); St = S * t; E2 = e2 * (t * t)
+        cond = (1.0 - St + E2 * 2.0 / THREE)
+        ok = ok0 & (St.hi <= 2.0) & (cond.lo >= 1e-12)
+        best = np.where(ok, np.maximum(best, (E2 / THREE).lo), best)
+    return best
+
+
 def G3_lower(mu, w, v, t):
     one = I(np.ones_like(mu.lo))
     m = w * imin(mu, 1.0); b = m + (one - m) * v
@@ -82,7 +100,7 @@ def G3_lower(mu, w, v, t):
     branch = dn((b * P2R).lo + ((one - b) * I(P3R_lo, P3R_lo)).lo)
     S1 = b + mu; e2 = E + b * mu
     e3p = b * E + e3R                              # e3(p) = b e2(R) + e3(R)
-    top = np.maximum(pk(S1, e2, E, b, e3p), thS(S1, e2, b))
+    top = np.maximum.reduce([pk(S1, e2, E, b, e3p), thS(S1, e2, b), thS_reduced(mu, E, m, b)])
     LB = np.maximum(branch, top)
     g = dn(dn(C3MUL * LB) - V3p.hi)
     # certificate 2 (E -> 0): LB >= b E / max(1,mu)^2 and V3 <= E, so G3 >= E (3b - max(1,mu)^2)/max(1,mu)^2
