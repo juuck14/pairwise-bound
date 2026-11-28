@@ -394,3 +394,12 @@ def test_e3_single_j_spot():
             assert val <= float(bd) < 1
             checked += 1
     assert checked > 20
+
+
+def test_k3_sharp_303_partial_box_run():
+    """Theorem K3 (c3 = 3.03): the two fast mu-ranges of the certified box run, in a subprocess with K3_C3 set."""
+    import os, subprocess, sys
+    env = dict(os.environ, K3_C3="3.03")
+    for a, b in [("1.6", "2.4"), ("2.4", "6.7")]:
+        r = subprocess.run([sys.executable, "-m", "scripts.k3_sharp", a, b], env=env, capture_output=True, text=True, timeout=600)
+        assert r.returncode == 0 and "certified" in r.stdout, r.stdout[-500:]
