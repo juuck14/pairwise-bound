@@ -93,6 +93,15 @@ def G3_lower(mu, w, v, t):
     one = I(np.ones_like(mu.lo))
     m = w * imin(mu, 1.0); b = m + (one - m) * v
     E = (mu - m) * (mu + t * m) * 0.5
+    # integrality: R has entries <= m summing to mu, so sum q^2 <= k m^2 + (mu - k m)^2 for every integer k >= 0,
+    # i.e. E = e2(R) >= k m (2 mu - (k+1) m)/2; raise the lower end of E (k near mu/m, chosen at the box centre)
+    k0 = np.floor(((mu.lo + mu.hi) / 2) / np.maximum((m.lo + m.hi) / 2, 1e-300))
+    for dk in (-1.0, 0.0, 1.0):
+        kk = np.maximum(k0 + dk, 0.0)
+        cut = (m * kk * (mu * 2.0 - m * (kk + 1.0)) * 0.5).lo
+        E = I(np.maximum(E.lo, cut), E.hi)
+    infeasible = E.lo > E.hi
+    E = I(np.minimum(E.lo, E.hi), E.hi)
     V3p = imin(E, one)
     UR = imin(E, mu * 0.5, one)
     mx1 = imax(mu, 1.0)
@@ -117,6 +126,7 @@ def G3_lower(mu, w, v, t):
     # Poisson face (exact): Theorem S with theta = 1 applies to p, so 3 Pbar_3(p) >= e2(p) = E + b mu >= E >= V3(p)
     cond1 = 1.0 - S1 + e2 * 2.0 / I(np.full_like(mu.lo, 3.0))
     cert = cert | (okE(S1, b) & (S1.hi <= 2.0) & (cond1.lo >= 1e-12))
+    cert = cert | infeasible          # no vector has these statistics
     return np.where(cert, np.maximum(g, 0.0), g)
 
 
