@@ -365,3 +365,9 @@ def test_k4_lemma_spot_boxes():
         box = [(gb[i], gb[i + 1]), (u[j], u[j + 1]), (u[k], u[k + 1]), (gr[l], gr[l + 1]), (u[q], u[q + 1])]
         g = G4_lower(*[I(np.array([a]), np.array([b])) for a, b in box])
         assert g[0] >= 0
+
+
+def test_e3_two_moment_021():
+    """C63(d): the explicit triangle decomposition is valid for max p <= 0.21 S (interval branch-and-bound, ~35 s)."""
+    from scripts.e3_two_moment import run
+    assert run()
