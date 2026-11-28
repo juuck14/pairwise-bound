@@ -1,8 +1,8 @@
-"""Theorem K3 (notes/proofs/k3.md): V_3(p) = min(1, e2(p minus its largest entry)) <= 3.4 * Pbar(n,3,p) for all p.
+"""Theorem K3 (notes/proofs/k3.md): V_3(p) = min(1, e2(p minus its largest entry)) <= 3.2 * Pbar(n,3,p) for all p.
 
 Computer-assisted part: interval branch-and-bound proving Lemma K3 (c3*LB - min(1,E) >= 0, c3 = 3.2) for mu in [0.68, 6.2];
 the cases mu <= 0.68 and mu >= 6.0 are analytic (see the notes). Uses Theorem C49 for the k = 2 branch.
-Run: python -m scripts.k3_proof   (about a minute on one core)
+Run: python -m scripts.k3_proof   (about 10 minutes on one core)
 """
 import numpy as np, time, sys
 from scripts.c49_proof import I, imin, imax, dn, up

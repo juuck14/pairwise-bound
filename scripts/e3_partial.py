@@ -105,6 +105,7 @@ def _box(xa, xb, Ma, Mb, ny):
 
 def verify_fifth(nx=8, nm=8, ny=16):
     iv.dps = 30
+    mp.mp.dps = 30   # so that box endpoints and the 1e-25 padding are represented (default precision is 15 digits)
     t0 = time.time()
     stack = []
     for a in range(nx):
