@@ -16,10 +16,15 @@ C63(f): C = 0.24 (2026-11-28)
 Script additions (now in scripts/e3_single_j.py): integrality cut Mr <= k y^2 + (rho - k y)^2, Hermite (0,s,s) minorant in the
 h_r lower bound, maximum depth 40, kappa coupled through convexity (bound = max over kappa in {k_lo, k_hi}), x-slab option,
 checkpoint/resume.
-Run (one core, shared machine; interrupted by a container restart and paused once, resumed from checkpoints):
-  first 92,000 boxes with the version before the kappa coupling (a valid but weaker bound), the rest with the final version:
+Run (one core, shared machine): started with the version before the kappa coupling (a valid but weaker bound), paused at
+  92,000 boxes and resumed once from that checkpoint with the final version (boxes 92,001-93,500 were redone). An earlier
+  attempt without checkpoints was killed by a container restart and contributes nothing.
 C=0.24, x-slabs [0, 1, 2, 3]: all boxes verified, 162650 boxes, largest bound 1.0000, depth 31, 3026s (time after the last resume)
 The hard region is x ~ 0.239, y ~ 0.229, rest ~ (0.226, 0.226, 0.079): four coordinates near the threshold; there the bound
 is ~0.95 against a true criterion ~0.90. A clean single run of the final script is pending.
 Same script at C = 0.23 before the kappa coupling: 17,584 boxes (all verified).
-Float cross-check of the final bound at C = 0.24: 814 (p, i) pairs, no violation, min(bound - true) = 0.0020.
+Float cross-check of the final bound at C = 0.24: 814 (p, i) pairs, no violation, min(bound - true) = 0.0020
+  (the independent review found 0.00075 in its own sample: seven coordinates near 0.138 plus dust).
+Independent AI review (2026-11-28): no error that could certify a box incorrectly (integrality cut, Hermite h_r bound,
+  kappa convexity, slabs, checkpoints, and the two-version assembly all sound; 1,506 + 2,412 box checks, 32,826 h_r checks,
+  20,000 integrality checks, no violation). Asked for a clean single run of the committed script for the record.

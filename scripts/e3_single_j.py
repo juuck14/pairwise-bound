@@ -27,6 +27,7 @@ iv.dps = 30
 mp.mp.dps = 30
 # C is the upper end of the decimal's enclosure, so the check covers max p <= C exactly (mp.mpf('0.23') rounds down)
 C = mp.mpf(iv.mpf(sys.argv[1] if (__name__ == "__main__" and len(sys.argv) > 1) else "0.23").b)
+assert C < mp.mpf(1) / 4, "the bounds need 1 - 4C > 0"
 NZ = 60
 ONE = iv.mpf(1)
 TWO = iv.mpf(2)
@@ -169,6 +170,11 @@ def _kappa_bound(kap, cells, xa, xb, ya, yb, Ma, Mb, Ta, Tb, rho, Mr, Tr):
     return min(fb, mp.mpf(hi(iv.mpf(kap) + iv.mpf(outer))))
 
 
+import hashlib as _hl
+with open(__file__, "rb") as _fh:
+    _CODE_HASH = _hl.sha256(_fh.read()).hexdigest()
+
+
 def run(nx=4, ny=4, nm=4, nt=3, maxdepth=40, verbose=True, slabs=None, ckpt=None, ckpt_every=2000):
     """slabs: optional list of x-slab indices (0..nx-1) to check; the full claim needs every slab.
     ckpt: optional pickle path; the pending stack and counters are saved atomically every ckpt_every boxes and a run resumes from it."""
@@ -191,12 +197,13 @@ def run(nx=4, ny=4, nm=4, nt=3, maxdepth=40, verbose=True, slabs=None, ckpt=None
         with open(ckpt, "rb") as fh:
             st = pickle.load(fh)
         assert st["C"] == C and st["slabs"] == slabs, "checkpoint is for another run"
+        assert st.get("code") == _CODE_HASH, "checkpoint was written by another version of this script"
         stack, n, worst, maxd, t_prev = st["stack"], st["n"], st["worst"], st["maxd"], st["elapsed"]
         print(f"  resumed from {ckpt}: {n} boxes, queue {len(stack)}", flush=True)
     while stack:
         if ckpt and n % ckpt_every == 0 and n > 0:
             with open(ckpt + ".tmp", "wb") as fh:
-                pickle.dump({"C": C, "slabs": slabs, "stack": stack, "n": n, "worst": worst, "maxd": maxd, "elapsed": t_prev + time.time() - t0}, fh)
+                pickle.dump({"code": _CODE_HASH, "C": C, "slabs": slabs, "stack": stack, "n": n, "worst": worst, "maxd": maxd, "elapsed": t_prev + time.time() - t0}, fh)
             os.replace(ckpt + ".tmp", ckpt)
         xa, xb, ya, yb, Ma, Mb, Ta, Tb, d = stack.pop()
         n += 1
