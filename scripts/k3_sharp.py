@@ -1,12 +1,14 @@
 """Theorem K3, c3 = 3.03 (notes/proofs/k3.md), and the sharp attempt c3 = 3: V_3(p) <= c3 * Pbar(n,3,p) for all p.
 
-Same induction and box variables as scripts/k3_proof.py (certified constant 3.1), with three changes:
+Same induction and box variables as scripts/k3_proof.py (certified constant 3.1), with four changes:
   - the decomposition threshold of (K5) is 0.23 (C63(e), scripts/e3_single_j.py) instead of 0.21;
   - exact certificate on the Poisson face: if Theorem S applies to p itself with theta = 1
     (b <= 0.23 S1, S1 <= 2, 1 - S1 + 2 e2/3 >= 0), then 3 Pbar_3(p) >= e2(p) = E + b mu >= E >= V_3(p);
-  - structured e3 lower bounds: e3(p) = b E + e3(R) >= b E + m E_R and e3(R) >= m E_R.
-Analytic outside the box range: mu <= 0.66 (then S1 <= 1, or b > 0.34 >= 1/3 and the scaling certificate applies)
-and mu >= 6.61 (packing with theta = 2/(S+b): 2*3*mu(mu-1) >= 3(mu+2)^2 iff mu^2 - 6 mu - 4 >= 0 iff mu >= 3+sqrt(13) = 6.6056).
+  - structured e3 lower bounds: e3(p) = b E + e3(R) >= b E + m E_R and e3(R) >= m E_R;
+  - the constant c3 >= 3 is read from K3_C3 (multiply by the float below c3, divide by the float above c3).
+Analytic outside the box range [0.66, 6.7]: mu < 1 - 1/c3 (then S1 <= 1, or b > 1 - mu > 1/c3 and the scaling certificate applies;
+for c3 = 3.03 this covers mu <= 0.669) and mu above the root of 2 c3 mu(mu-1) = 3(mu+2)^2 (packing with theta = 2/(S+b);
+c3 = 3.03: 3.06 mu^2 - 18.06 mu - 12 >= 0 iff mu >= 6.504831...; c3 = 3: mu >= 3 + sqrt(13) = 6.6056).
 Run: K3_C3=3.03 python -m scripts.k3_sharp   (certified, about 26 minutes; results/k3_branch_and_bound.txt)
      python -m scripts.k3_sharp [mu0 mu1]      (default c3 = 3, needs the decomposition at a threshold above 0.23: not certified)
 """
@@ -18,6 +20,7 @@ import os
 # constant to certify (decimal string, env K3_C3; default 3 = sharp). Multiply by a float <= c3, divide (induction hypothesis) by a float >= c3.
 C3_STR = os.environ.get("K3_C3", "3.0")
 _f = float(C3_STR)
+assert _f >= 3, "the small-mass and Poisson-face certificates need c3 >= 3"
 C3MUL = _f if C3_STR in ("3", "3.0") else float(np.nextafter(_f, -np.inf))
 C3DIV = _f if C3_STR in ("3", "3.0") else float(np.nextafter(_f, np.inf))
 E3C_NUM, E3C_DEN = 23.0, 100.0   # decomposition threshold 0.23 = 23/100 (exact integers in the test mx*100 <= S*23)

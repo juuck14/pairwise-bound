@@ -7,5 +7,6 @@ c3=3.03, mu in [1.2,1.6]: certified 1645979 boxes, max depth 32, 338s
 c3=3.03, mu in [1.6,2.4]: certified 22849 boxes, max depth 23, 5s
 c3=3.03, mu in [2.4,6.7]: certified 2058 boxes, max depth 2, 0s
 ALL OK
-Analytic outside: mu <= 0.66 (S1 <= 1, or b > 0.34 >= 1/3.03 and the scaling certificate), mu >= 6.505 (packing, 3.06 mu^2 - 18.06 mu - 12 >= 0).
+Analytic outside: mu <= 0.669 (S1 <= 1, or b > 1 - mu > 1/3.03 and the scaling certificate), mu >= 6.504831 (packing, 3.06 mu^2 - 18.06 mu - 12 >= 0).
 Previous certified versions: c3 = 3.4, 3.2, 3.1 (python -m scripts.k3_proof; box table in notes/proofs/k3.md).
+Independent AI review (2026-11-28): correct; rerun reproduced all four box counts and depths.
