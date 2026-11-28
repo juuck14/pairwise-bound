@@ -348,3 +348,9 @@ def test_c49_proof_quick_checks():
     from scripts.c49_proof import n_checks, lp_sanity
     assert n_checks(verbose=False)
     assert lp_sanity(trials=40)
+
+
+def test_k3_lemma_partial_box_run():
+    """Theorem K3 (C64): the interval branch-and-bound on the cheap mu-ranges (the full run is scripts/k3_proof.py)."""
+    from scripts.k3_proof import run
+    assert run(1.6, 2.4) and run(2.4, 5.6)
