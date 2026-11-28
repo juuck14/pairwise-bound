@@ -354,3 +354,14 @@ def test_k3_lemma_partial_box_run():
     """Theorem K3 (C64): the interval branch-and-bound on the cheap mu-ranges (the full run is scripts/k3_proof.py)."""
     from scripts.k3_proof import run
     assert run(1.6, 2.4) and run(2.4, 5.6)
+
+
+def test_k4_lemma_spot_boxes():
+    """Theorem K4 (C65): a few previously hard boxes certify quickly (the full run is scripts/k4_proof.py)."""
+    import numpy as np
+    from scripts.k4_proof import G4_lower, I
+    gb = np.linspace(0.17, 0.255, 9); u = np.linspace(0, 1, 4); gr = np.linspace(0, 2, 9)
+    for (i, j, k, l, q) in [(6, 0, 2, 0, 1), (0, 0, 0, 0, 0), (7, 0, 0, 0, 2)]:
+        box = [(gb[i], gb[i + 1]), (u[j], u[j + 1]), (u[k], u[k + 1]), (gr[l], gr[l + 1]), (u[q], u[q + 1])]
+        g = G4_lower(*[I(np.array([a]), np.array([b])) for a, b in box])
+        assert g[0] >= 0
