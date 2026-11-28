@@ -1,16 +1,18 @@
-"""Theorem K3, c3 = 3.03 (notes/proofs/k3.md), and the sharp attempt c3 = 3: V_3(p) <= c3 * Pbar(n,3,p) for all p.
+"""Theorem K3 (notes/proofs/k3.md): V_3(p) <= c3 * Pbar(n,3,p) for all p; certified for c3 = 3.03 (threshold 0.23) and
+c3 = 3.01 (threshold 0.24). The default c3 = 3 is the sharp target and is not certified (see the notes).
 
-Same induction and box variables as scripts/k3_proof.py (certified constant 3.1), with four changes:
-  - the decomposition threshold of (K5) is 0.23 (C63(e), scripts/e3_single_j.py) instead of 0.21;
-  - exact certificate on the Poisson face: if Theorem S applies to p itself with theta = 1
-    (b <= 0.23 S1, S1 <= 2, 1 - S1 + 2 e2/3 >= 0), then 3 Pbar_3(p) >= e2(p) = E + b mu >= E >= V_3(p);
+Same induction and box variables as scripts/k3_proof.py (certified constant 3.1), with these changes:
+  - the decomposition threshold of (K5) is K3_E3 percent (23: C63(e); 24: C63(f); scripts/e3_single_j.py) instead of 0.21;
+  - exact certificate on the Poisson face: if Theorem S applies to p itself with theta = 1, then 3 Pbar_3(p) >= e2(p) >= V_3(p);
   - structured e3 lower bounds: e3(p) = b E + e3(R) >= b E + m E_R and e3(R) >= m E_R;
+  - extended small mass: if e2 >= S(S-1) and e2 >= 1.5(S-1), the theta = 1 triple packing is valid and Pbar_3 >= e3/S >= E/3;
+  - Theorem S on p with its largest entry lowered to b' = min(b, c mu/(1-c)) (OR-monotonicity; V_3 does not involve b);
   - the constant c3 >= 3 is read from K3_C3 (multiply by the float below c3, divide by the float above c3).
-Analytic outside the box range [0.66, 6.7]: mu < 1 - 1/c3 (then S1 <= 1, or b > 1 - mu > 1/c3 and the scaling certificate applies;
-for c3 = 3.03 this covers mu <= 0.669) and mu above the root of 2 c3 mu(mu-1) = 3(mu+2)^2 (packing with theta = 2/(S+b);
-c3 = 3.03: 3.06 mu^2 - 18.06 mu - 12 >= 0 iff mu >= 6.504831...; c3 = 3: mu >= 3 + sqrt(13) = 6.6056).
-Run: K3_C3=3.03 python -m scripts.k3_sharp   (certified, about 26 minutes; results/k3_branch_and_bound.txt)
-     python -m scripts.k3_sharp [mu0 mu1]      (default c3 = 3, needs the decomposition at a threshold above 0.23: not certified)
+Analytic outside the box range [0.66, 6.7]: mu < 1 - 1/c3 (then S1 <= 1, or b > 1 - mu > 1/c3 and the scaling certificate)
+and mu above the root of 2 c3 mu(mu-1) = 3(mu+2)^2 (packing with theta = 2/(S+b)): 6.5049 for 3.03, 6.5716 for 3.01, 6.6056 for 3.
+Run: K3_C3=3.03 python -m scripts.k3_sharp                      (certified, about 26 minutes)
+     K3_C3=3.01 K3_E3=24 python -m scripts.k3_sharp mu0 mu1    (certified over [0.66,1.2], [1.2,1.6], [1.6,2.4], [2.4,6.7]; about 2 minutes)
+See results/k3_branch_and_bound.txt.
 """
 import numpy as np, time, sys
 from scripts.c49_proof import I, imin, imax, dn, up
@@ -20,7 +22,8 @@ import os
 # constant to certify (decimal string, env K3_C3; default 3 = sharp). Multiply by a float <= c3, divide (induction hypothesis) by a float >= c3.
 C3_STR = os.environ.get("K3_C3", "3.0")
 _f = float(C3_STR)
-assert _f >= 3, "the small-mass and Poisson-face certificates need c3 >= 3"
+from fractions import Fraction as _Fr
+assert _Fr(C3_STR) >= 3, "the small-mass and Poisson-face certificates need c3 >= 3"
 C3MUL = _f if C3_STR in ("3", "3.0") else float(np.nextafter(_f, -np.inf))
 C3DIV = _f if C3_STR in ("3", "3.0") else float(np.nextafter(_f, np.inf))
 # decomposition threshold E3C_NUM/100 (env K3_E3, default 23 = C63(e); 24 needs the 0.24 run of scripts/e3_single_j.py);
@@ -56,7 +59,7 @@ def okE(S, mx):
 
 
 def thS(S, e2, mx):
-    """Theorem S + C63(e): max <= 0.23 S, theta S <= 2, 1 - theta S + 2 theta^2 e2/3 >= 0  =>  Pbar_3 >= theta^2 e2/3"""
+    """Theorem S + C63(e)/(f): max <= c S (c = E3C_NUM/100), theta S <= 2, 1 - theta S + 2 theta^2 e2/3 >= 0  =>  Pbar_3 >= theta^2 e2/3"""
     best = np.zeros_like(S.lo)
     ok0 = okE(S, mx)
     THREE = I(np.full_like(S.lo, 3.0))

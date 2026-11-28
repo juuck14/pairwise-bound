@@ -11,13 +11,13 @@ Analytic outside: mu <= 0.669 (S1 <= 1, or b > 1 - mu > 1/3.03 and the scaling c
 Previous certified versions: c3 = 3.4, 3.2, 3.1 (python -m scripts.k3_proof; box table in notes/proofs/k3.md).
 Independent AI review (2026-11-28): correct; rerun reproduced all four box counts and depths.
 
-Theorem K3, c3 = 3.01 (2026-11-28; pending independent review and the clean E3(0.24) rerun):
+Theorem K3, c3 = 3.01 (2026-11-28; independent AI review: correct, all four counts reproduced; clean E3(0.24) rerun in progress):
 Script: K3_C3=3.01 K3_E3=24 python -m scripts.k3_sharp mu0 mu1   (decomposition threshold 0.24 = C63(f); extended small-mass
         certificate; Theorem S on p with its top entry lowered)
 c3=3.01, E3 threshold 0.24, mu in [0.66,1.2]: certified 29434 boxes, max depth 23, 9s
 c3=3.01, E3 threshold 0.24, mu in [1.2,1.6]: certified 424221 boxes, max depth 44, 116s
 c3=3.01, E3 threshold 0.24, mu in [1.6,2.4]: certified 4668 boxes, max depth 17, 2s
 c3=3.01, E3 threshold 0.24, mu in [2.4,6.7]: certified 2085 boxes, max depth 2, 1s
-Analytic outside: mu <= 1 - 1/3.01 = 0.6678, mu >= 6.5715 (3.02 mu^2 - 18.02 mu - 12 >= 0).
+Analytic outside: mu <= 0.6677 (< 1 - 1/3.01 = 0.66777...), mu >= 6.5716 (root 6.57154... of 3.02 mu^2 - 18.02 mu - 12).
 c3 = 3 with the same bounds: fails on [1.2,1.6] (largest ratio of the lower bound 1.0027 at b = m = 0.3877, mu = 1.228, t = 0);
 c3 = 3.001 also fails there; c3 = 3.02 passes [1.2,1.6] with 197,046 boxes.
