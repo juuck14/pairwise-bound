@@ -10,9 +10,13 @@ C3=3.4
 RLO=np.nextafter(1.5071411506052476,-np.inf)       # <= R*  (P2R uses U(R)/R*: larger R* gives smaller bound, so use an upper bound!)
 RHI=np.nextafter(1.5071411506052477,np.inf)        # >= R*
 THETAS=np.unique(np.concatenate([np.linspace(0.05,1,40),np.geomspace(0.05,1,30)]))
+THREE=None  # set below
 def zeros(x): return I(np.zeros_like(x.lo))
+def _three(x): return I(np.full_like(x.lo,3.0))
 def pk(S,e2,Etop,mx):
     """lower bound (array) of the triple-packing value max over theta, certified validity"""
+    global THREE
+    THREE=_three(S)
     best=np.zeros_like(S.lo)
     P2=imax(S*S-e2*2.0, 0.0)
     for th in THETAS:
@@ -21,12 +25,12 @@ def pk(S,e2,Etop,mx):
         if (St.lo<=0).all(): continue
         Spos=I(np.maximum(St.lo,1e-300),np.maximum(St.hi,1e-300))
         sing=St-St*St+E2
-        e3hi=(St*E2*3.0-St*St*St+M*Q2)*(1/3)
+        e3hi=(St*E2*3.0-St*St*St+M*Q2)/THREE
         tot=St-E2+e3hi/Spos
-        e3lo_a=St*(Etop*(t*t))*(1/3)
-        e3lo_b=(St*E2*3.0-St*St*St+Q2*Q2/Spos)*(1/3)
+        e3lo_a=St*(Etop*(t*t))/THREE
+        e3lo_b=(St*E2*3.0-St*St*St+Q2*Q2/Spos)/THREE
         val=imax(e3lo_a,e3lo_b)/Spos
-        ok=(sing.lo>=0)&(tot.hi<=1)&(St.lo>0)
+        ok=(sing.lo>=1e-12)&(tot.hi<=1-1e-12)&(St.lo>0)
         best=np.where(ok,np.maximum(best,val.lo),best)
     return best
 def G3_lower(mu,w,v,t):
@@ -38,12 +42,12 @@ def G3_lower(mu,w,v,t):
     mx1=imax(mu,1.0)
     P2R=imax(UR/I(np.full_like(mu.lo,RHI)), E/(mx1*mx1))
     ER=imax(E-m*(mu-m),0.0); V3R=imin(ER,one)
-    P3R_lo=np.maximum((V3R*(1/C3)).lo, pk(mu,E,ER,m))
-    branch=(b*P2R).lo + ((one-b)*I(P3R_lo,P3R_lo)).lo   # b,(1-b)>=0; lower bound
+    P3R_lo=np.maximum((V3R/I(np.full_like(mu.lo,C3))).lo, pk(mu,E,ER,m))
+    branch=dn((b*P2R).lo + ((one-b)*I(P3R_lo,P3R_lo)).lo)   # b,(1-b)>=0; sum rounded down
     S1=b+mu; e2=E+b*mu
     top=pk(S1,e2,E,b)
     LB=np.maximum(branch,top)
-    g=dn(C3*LB) - V3p.hi
+    g=dn(dn(C3*LB) - V3p.hi)
     # second certificate (no cancellation as E -> 0): V3 <= E and LB >= b*E/max(1,mu)^2, so G3 >= E*(C3*b - max(1,mu)^2)/max(1,mu)^2
     cert2=((b*C3)-mx1*mx1).lo>=0
     return np.where(cert2,np.maximum(g,0.0),g)
