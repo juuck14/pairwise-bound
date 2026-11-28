@@ -396,10 +396,21 @@ def test_e3_single_j_spot():
     assert checked > 20
 
 
-def test_k3_sharp_303_partial_box_run():
-    """Theorem K3 (c3 = 3.03): the two fast mu-ranges of the certified box run, in a subprocess with K3_C3 set."""
+def test_k3_sharp_integrality_cut():
+    """E = e2(R) >= k m (2 mu - (k+1) m)/2 for every integer k >= 0 when R has entries <= m = max R and sum mu."""
+    import numpy as np
+    rng = np.random.default_rng(5)
+    for _ in range(2000):
+        R = rng.random(int(rng.integers(1, 30))) ** rng.choice([1, 3]); m = R.max(); mu = R.sum()
+        E = (mu * mu - (R * R).sum()) / 2
+        for k in range(0, int(mu / m) + 5):
+            assert E >= k * m * (2 * mu - (k + 1) * m) / 2 - 1e-12
+
+
+def test_k3_sharp_partial_box_run():
+    """Theorem K3 (sharp, c3 = 3, threshold 0.24): the two fast mu-ranges of the certified box run, in a subprocess."""
     import os, subprocess, sys
-    env = dict(os.environ, K3_C3="3.03")
+    env = dict(os.environ, K3_C3="3.0", K3_E3="24")
     for a, b in [("1.6", "2.4"), ("2.4", "6.7")]:
         r = subprocess.run([sys.executable, "-m", "scripts.k3_sharp", a, b], env=env, capture_output=True, text=True, timeout=600)
         assert r.returncode == 0 and "certified" in r.stdout, r.stdout[-500:]

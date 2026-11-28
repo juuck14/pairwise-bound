@@ -11,10 +11,10 @@ Same induction and box variables as scripts/k3_proof.py (certified constant 3.1)
   - the constant c3 >= 3 is read from K3_C3 (multiply by the float below c3, divide by the float above c3).
 Analytic outside the box range [0.66, 6.7]: mu < 1 - 1/c3 (then S1 <= 1, or b > 1 - mu > 1/c3 and the scaling certificate)
 and mu above the root of 2 c3 mu(mu-1) = 3(mu+2)^2 (packing with theta = 2/(S+b)): 6.5049 for 3.03, 6.5716 for 3.01, 6.6056 for 3.
-Run: K3_C3=3.03 python -m scripts.k3_sharp                      (certified, about 26 minutes)
-     K3_C3=3.01 K3_E3=24 python -m scripts.k3_sharp mu0 mu1    (certified over [0.66,1.2], [1.2,1.6], [1.6,2.4], [2.4,6.7]; about 2 minutes)
-     K3_C3=3.0  K3_E3=24 python -m scripts.k3_sharp mu0 mu1    (sharp c3 = 3, same four ranges, about 2 minutes)
-See results/k3_branch_and_bound.txt.
+Run: python -m scripts.k3_sharp mu0 mu1  for (mu0, mu1) in [0.66,1.2], [1.2,1.6], [1.6,2.4], [2.4,6.7]
+     (defaults: c3 = 3, threshold 0.24 -> the sharp theorem; about 2 minutes in total).
+Earlier certified versions, whose box counts reproduce at these commits: K3_C3=3.03 K3_E3=23 (git 2e721e3),
+K3_C3=3.01 K3_E3=24 (git 6be0b07). See results/k3_branch_and_bound.txt.
 """
 import numpy as np, time, sys
 from scripts.c49_proof import I, imin, imax, dn, up
@@ -28,9 +28,10 @@ from fractions import Fraction as _Fr
 assert _Fr(C3_STR) >= 3, "the small-mass and Poisson-face certificates need c3 >= 3"
 C3MUL = _f if C3_STR in ("3", "3.0") else float(np.nextafter(_f, -np.inf))
 C3DIV = _f if C3_STR in ("3", "3.0") else float(np.nextafter(_f, np.inf))
-# decomposition threshold E3C_NUM/100 (env K3_E3, default 23 = C63(e); 24 needs the 0.24 run of scripts/e3_single_j.py);
+# decomposition threshold E3C_NUM/100 (env K3_E3, default 24 = C63(f); 23 = C63(e));
 # exact integers in the test mx*100 <= S*E3C_NUM
-E3C_NUM, E3C_DEN = float(int(os.environ.get("K3_E3", "23"))), 100.0
+E3C_NUM, E3C_DEN = float(int(os.environ.get("K3_E3", "24"))), 100.0
+assert E3C_NUM in (23.0, 24.0), "only the thresholds 0.23 (C63(e)) and 0.24 (C63(f)) are proved"
 
 
 def pk(S, e2, Etop, mx, e3s=None):
@@ -99,7 +100,7 @@ def G3_lower(mu, w, v, t):
     # i.e. E = e2(R) >= k m (2 mu - (k+1) m)/2; raise the lower end of E (k near mu/m, chosen at the box centre)
     k0 = np.floor(((mu.lo + mu.hi) / 2) / np.maximum((m.lo + m.hi) / 2, 1e-300))
     for dk in (-1.0, 0.0, 1.0):
-        kk = np.maximum(k0 + dk, 0.0)
+        kk = np.clip(k0 + dk, 0.0, 2.0 ** 40)   # kk + 1 exact; any integer k >= 0 gives a valid bound
         cut = (m * kk * (mu * 2.0 - m * (kk + 1.0)) * 0.5).lo
         E = I(np.maximum(E.lo, cut), E.hi)
     infeasible = E.lo > E.hi
