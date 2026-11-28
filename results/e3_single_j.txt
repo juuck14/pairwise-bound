@@ -28,3 +28,6 @@ Float cross-check of the final bound at C = 0.24: 814 (p, i) pairs, no violation
 Independent AI review (2026-11-28): no error that could certify a box incorrectly (integrality cut, Hermite h_r bound,
   kappa convexity, slabs, checkpoints, and the two-version assembly all sound; 1,506 + 2,412 box checks, 32,826 h_r checks,
   20,000 integrality checks, no violation). Asked for a clean single run of the committed script for the record.
+
+Clean single run of the committed script (git 6be0b07, scripts/e3_single_j.py with the kappa coupling), one core, no resume:
+C=0.24, x-slabs [0, 1, 2, 3]: all boxes verified, 72726 boxes, largest bound 1.0000, depth 24, 3002s
