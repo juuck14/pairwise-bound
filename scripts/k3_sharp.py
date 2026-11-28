@@ -1,4 +1,4 @@
-"""Sharp Theorem K3 attempt (notes/proofs/k3.md, remarks): V_3(p) <= 3 * Pbar(n,3,p) for all p.
+"""Theorem K3, c3 = 3.03 (notes/proofs/k3.md), and the sharp attempt c3 = 3: V_3(p) <= c3 * Pbar(n,3,p) for all p.
 
 Same induction and box variables as scripts/k3_proof.py (certified constant 3.1), with three changes:
   - the decomposition threshold of (K5) is 0.23 (C63(e), scripts/e3_single_j.py) instead of 0.21;
@@ -7,7 +7,8 @@ Same induction and box variables as scripts/k3_proof.py (certified constant 3.1)
   - structured e3 lower bounds: e3(p) = b E + e3(R) >= b E + m E_R and e3(R) >= m E_R.
 Analytic outside the box range: mu <= 0.66 (then S1 <= 1, or b > 0.34 >= 1/3 and the scaling certificate applies)
 and mu >= 6.61 (packing with theta = 2/(S+b): 2*3*mu(mu-1) >= 3(mu+2)^2 iff mu^2 - 6 mu - 4 >= 0 iff mu >= 3+sqrt(13) = 6.6056).
-Run: python -m scripts.k3_sharp [mu0 mu1]
+Run: K3_C3=3.03 python -m scripts.k3_sharp   (certified, about 26 minutes; results/k3_branch_and_bound.txt)
+     python -m scripts.k3_sharp [mu0 mu1]      (default c3 = 3, needs the decomposition at a threshold above 0.23: not certified)
 """
 import numpy as np, time, sys
 from scripts.c49_proof import I, imin, imax, dn, up
