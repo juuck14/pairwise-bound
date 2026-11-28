@@ -2,8 +2,11 @@ C63(e): explicit triangle decomposition E3 valid for max p <= 0.23 S
 Script: python -m scripts.e3_single_j 0.23   (mpmath interval arithmetic, 30 digits)
 Criterion: first-zero reduction (E3-R) with J = {largest coordinate other than i}:
   kappa + sum_r max(c_r,0)/(1+h_r) < 1  for all p (S = 1, max p <= 0.23) and all i.
-Run (2026-11-28, one core, shared machine):
+Run (2026-11-28, one core, shared machine), first version:
 C=0.23: all boxes verified, 20918 boxes, largest bound 1.0000, depth 19, 348s
+After the independent review (C taken as the upper end of the enclosure of 0.23; h_j sums, a_up, cell skip and slack in interval arithmetic):
+C=0.23: all boxes verified, 20918 boxes, largest bound 1.0000, depth 19, 424s
+Reviewer's instrumented rerun: smallest margin 1 - bound over accepted boxes 1.35e-6 (x, y in [0.2228, 0.23]); |l0| <= 4.83, |l1| <= 62, |l2| <= 255; 60 LP failures used the fallback bound.
 (largest accepted bound is just below 1 by construction: boxes are accepted as soon as the bound drops below 1)
 Non-vacuity: the same computation at C = 0.24 fails (box x, y ~ 0.2395, rest ~ 2.2 "coordinates" at 0.234; bound 1.011 at depth 24).
 Float cross-check: 529 (p, i) pairs from random vectors with max <= 0.23: rigorous bound on a 1e-7 box around (x, y, Mr, Tr)
