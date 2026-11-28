@@ -11,3 +11,15 @@ Reviewer's instrumented rerun: smallest margin 1 - bound over accepted boxes 1.3
 Non-vacuity: the same computation at C = 0.24 fails (box x, y ~ 0.2395, rest ~ 2.2 "coordinates" at 0.234; bound 1.011 at depth 24).
 Float cross-check: 529 (p, i) pairs from random vectors with max <= 0.23: rigorous bound on a 1e-7 box around (x, y, Mr, Tr)
   exceeds the true criterion by at least 0.0049; true criterion max over random search ~0.85 at 0.23.
+
+C63(f): C = 0.24 (2026-11-28)
+Script additions (now in scripts/e3_single_j.py): integrality cut Mr <= k y^2 + (rho - k y)^2, Hermite (0,s,s) minorant in the
+h_r lower bound, maximum depth 40, kappa coupled through convexity (bound = max over kappa in {k_lo, k_hi}), x-slab option,
+checkpoint/resume.
+Run (one core, shared machine; interrupted by a container restart and paused once, resumed from checkpoints):
+  first 92,000 boxes with the version before the kappa coupling (a valid but weaker bound), the rest with the final version:
+C=0.24, x-slabs [0, 1, 2, 3]: all boxes verified, 162650 boxes, largest bound 1.0000, depth 31, 3026s (time after the last resume)
+The hard region is x ~ 0.239, y ~ 0.229, rest ~ (0.226, 0.226, 0.079): four coordinates near the threshold; there the bound
+is ~0.95 against a true criterion ~0.90. A clean single run of the final script is pending.
+Same script at C = 0.23 before the kappa coupling: 17,584 boxes (all verified).
+Float cross-check of the final bound at C = 0.24: 814 (p, i) pairs, no violation, min(bound - true) = 0.0020.

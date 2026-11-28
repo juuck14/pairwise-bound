@@ -23,7 +23,9 @@ _f = float(C3_STR)
 assert _f >= 3, "the small-mass and Poisson-face certificates need c3 >= 3"
 C3MUL = _f if C3_STR in ("3", "3.0") else float(np.nextafter(_f, -np.inf))
 C3DIV = _f if C3_STR in ("3", "3.0") else float(np.nextafter(_f, np.inf))
-E3C_NUM, E3C_DEN = 23.0, 100.0   # decomposition threshold 0.23 = 23/100 (exact integers in the test mx*100 <= S*23)
+# decomposition threshold E3C_NUM/100 (env K3_E3, default 23 = C63(e); 24 needs the 0.24 run of scripts/e3_single_j.py);
+# exact integers in the test mx*100 <= S*E3C_NUM
+E3C_NUM, E3C_DEN = float(int(os.environ.get("K3_E3", "23"))), 100.0
 
 
 def pk(S, e2, Etop, mx, e3s=None):
@@ -115,7 +117,7 @@ def run(mu0, mu1, batch=100_000, maxdepth=60, verbose=False):
             B = np.concatenate([B, lo, hi]); depth = np.concatenate([depth, bd + 1, bd + 1])
         if it % 100 == 0 and verbose:
             print(f'  it {it}: certified {total}, queue {len(B)}, depth {maxd}, mu_lo_pending {B[:,0].min() if len(B) else mu1:.4f}, {time.time()-t0:.0f}s', flush=True)
-    print(f'c3={C3_STR}, mu in [{mu0},{mu1}]: certified {total} boxes, max depth {maxd}, {time.time()-t0:.0f}s', flush=True)
+    print(f'c3={C3_STR}, E3 threshold {E3C_NUM/E3C_DEN}, mu in [{mu0},{mu1}]: certified {total} boxes, max depth {maxd}, {time.time()-t0:.0f}s', flush=True)
     return True
 
 
