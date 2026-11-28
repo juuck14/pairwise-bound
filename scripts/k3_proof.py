@@ -2,11 +2,13 @@
 
 Computer-assisted part: interval branch-and-bound proving Lemma K3 (c3*LB - min(1,E) >= 0, c3 = 3.1) for mu in [0.67, 6.5];
 the cases mu <= 0.67 and mu >= 6.3 are analytic (see the notes). Uses Theorem C49 for the k = 2 branch.
-Run: python -m scripts.k3_proof   (about 10 minutes on one core)
+Run: python -m scripts.k3_proof   (about 15 minutes on one core)
 """
 import numpy as np, time, sys
 from scripts.c49_proof import I, imin, imax, dn, up
 C3=3.1   # certified constant (Theorem K3); earlier versions certified 3.4 (no Theorem S bound) and 3.2 (decomposition only for max <= S/5)
+# fl(3.1) is slightly above 3.1: multiply by the float below 3.1, divide (induction hypothesis) by fl(3.1) >= 3.1
+C3MUL=float(np.nextafter(C3,-np.inf))
 RLO=np.nextafter(1.5071411506052476,-np.inf)       # <= R*  (P2R uses U(R)/R*: larger R* gives smaller bound, so use an upper bound!)
 RHI=np.nextafter(1.5071411506052477,np.inf)        # >= R*
 # theta = j/1024, so theta^2 and theta^3 are exact in floating point
@@ -60,9 +62,9 @@ def G3_lower(mu,w,v,t):
     S1=b+mu; e2=E+b*mu
     top=np.maximum(pk(S1,e2,E,b),thS(S1,e2,b))
     LB=np.maximum(branch,top)
-    g=dn(dn(C3*LB) - V3p.hi)
+    g=dn(dn(C3MUL*LB) - V3p.hi)
     # second certificate (no cancellation as E -> 0): V3 <= E and LB >= b*E/max(1,mu)^2, so G3 >= E*(C3*b - max(1,mu)^2)/max(1,mu)^2
-    cert2=((b*C3)-mx1*mx1).lo>=0
+    cert2=((b*C3MUL)-mx1*mx1).lo>=0
     # small mass (analytic, Theorem K): S1 <= 1 gives Pbar_3 >= e3/e1 >= E/3, and C3 >= 3
     cert2=cert2|(S1.hi<=1.0)
     return np.where(cert2,np.maximum(g,0.0),g)

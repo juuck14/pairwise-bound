@@ -90,7 +90,7 @@ def box_ok(xa,xb,Ma,Mb,Ta,Tb):
         Y=iv.mpf([YE[k],YE[k+1]])
         qlo=mp.mpf((iv.mpf(l0)+iv.mpf(l1)*Y+iv.mpf(l2)*Y*Y).a)
         slack=max(slack,pu-qlo)
-    L0=l0+slack
+    L0=l0+slack+mp.mpf('1e-25')   # covers the round-to-nearest error of the mp arithmetic in slack/L0
     bound=mp.mpf((iv.mpf(L0)*m+iv.mpf(l1)*M+iv.mpf(l2)*M3).b)
     return bound<1,float(bound)
 def run(nx=6,nm=6,nt=4,maxdepth=14):
@@ -99,11 +99,12 @@ def run(nx=6,nm=6,nt=4,maxdepth=14):
         xa=C*a/nx; xb=C*(a+1)/nx
         Mtop=C*(1-xa)
         for b_ in range(nm):
-            Ma=Mtop*b_/nm; Mb=Mtop*(b_+1)/nm
+            Ma=Mtop*b_/nm; Mb=Mtop if b_==nm-1 else Mtop*(b_+1)/nm      # exact top endpoint
             # M3 in [M^2/m, C*M]
             Tlo=Ma*Ma/(1-xa); Thi=C*Mb
             for c_ in range(nt):
-                stack.append((xa,xb,Ma,Mb,Tlo+(Thi-Tlo)*c_/nt,Tlo+(Thi-Tlo)*(c_+1)/nt,0))
+                Tb=Thi if c_==nt-1 else Tlo+(Thi-Tlo)*(c_+1)/nt          # exact top endpoint
+                stack.append((xa,xb,Ma,Mb,Tlo+(Thi-Tlo)*c_/nt,Tb,0))
     n=0; worst=0; maxd=0
     while stack:
         xa,xb,Ma,Mb,Ta,Tb,d=stack.pop()
