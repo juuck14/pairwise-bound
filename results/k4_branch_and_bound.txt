@@ -1,5 +1,5 @@
-# Theorem K4, Lemma K4: interval branch-and-bound runs (2026-11-28), scripts/k4_proof.py b0 b1
-b in [0.0,0.085]: certified 7333181 boxes, max depth 20, 578s
-b in [0.085,0.17]: certified 15252978 boxes, max depth 21, 1168s
-b in [0.17,0.255]: certified 41438526 boxes, max depth 23, 3286s
-b in [0.255,0.34]: certified 50644901 boxes, max depth 26, 3904s
+# Theorem K4, Lemma K4: interval branch-and-bound runs (2026-11-28, exact theta grid j/1024), python -m scripts.k4_proof b0 b1
+b in [0.0,0.085]: certified 7313963 boxes, max depth 20, 785s
+b in [0.085,0.17]: certified 15209250 boxes, max depth 21, 1343s
+b in [0.17,0.255]: certified 41346271 boxes, max depth 23, 3348s
+b in [0.255,0.34]: certified 50516072 boxes, max depth 26, 4099s
