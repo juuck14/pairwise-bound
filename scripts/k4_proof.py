@@ -172,7 +172,8 @@ def main():
 
 if __name__ == "__main__":
     if len(sys.argv) in (3, 4):
-        ok = run(float(sys.argv[1]), float(sys.argv[2]), ckpt=sys.argv[3] if len(sys.argv) == 4 else None)
+        ok = run(float(sys.argv[1]), float(sys.argv[2]), ckpt=sys.argv[3] if len(sys.argv) == 4 else None,
+                 maxdepth=int(os.environ.get('K4_MAXDEPTH', '60')))
         raise SystemExit(0 if ok else 1)
     else:
         raise SystemExit(0 if main() else 1)
