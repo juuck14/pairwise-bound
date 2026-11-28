@@ -1,12 +1,12 @@
-"""Theorem K3 (notes/proofs/k3.md): V_3(p) = min(1, e2(p minus its largest entry)) <= 3.2 * Pbar(n,3,p) for all p.
+"""Theorem K3 (notes/proofs/k3.md): V_3(p) = min(1, e2(p minus its largest entry)) <= 3.1 * Pbar(n,3,p) for all p.
 
-Computer-assisted part: interval branch-and-bound proving Lemma K3 (c3*LB - min(1,E) >= 0, c3 = 3.2) for mu in [0.68, 6.2];
-the cases mu <= 0.68 and mu >= 6.0 are analytic (see the notes). Uses Theorem C49 for the k = 2 branch.
+Computer-assisted part: interval branch-and-bound proving Lemma K3 (c3*LB - min(1,E) >= 0, c3 = 3.1) for mu in [0.67, 6.5];
+the cases mu <= 0.67 and mu >= 6.3 are analytic (see the notes). Uses Theorem C49 for the k = 2 branch.
 Run: python -m scripts.k3_proof   (about 10 minutes on one core)
 """
 import numpy as np, time, sys
 from scripts.c49_proof import I, imin, imax, dn, up
-C3=3.2   # certified constant (Theorem K3); the earlier version without the Theorem S bound certified 3.4
+C3=3.1   # certified constant (Theorem K3); earlier versions certified 3.4 (no Theorem S bound) and 3.2 (decomposition only for max <= S/5)
 RLO=np.nextafter(1.5071411506052476,-np.inf)       # <= R*  (P2R uses U(R)/R*: larger R* gives smaller bound, so use an upper bound!)
 RHI=np.nextafter(1.5071411506052477,np.inf)        # >= R*
 # theta = j/1024, so theta^2 and theta^3 are exact in floating point
@@ -35,10 +35,10 @@ def pk(S,e2,Etop,mx):
         best=np.where(ok,np.maximum(best,val.lo),best)
     return best
 def thS(S,e2,mx):
-    """Theorem S (exactness.md §4) with the triangle decomposition of C63(b): if max <= S/5 (scale invariant),
+    """Theorem S (exactness.md §4) with the triangle decomposition of C63(d): if max <= 0.21 S (scale invariant),
     theta*S <= 2 (so every LOO <= 2) and 1 - theta*S + 2 theta^2 e2/3 >= 0, then Pbar_3 >= Pbar_3(theta q) = theta^2 e2/3."""
     best=np.zeros_like(S.lo)
-    okE=(mx*5.0-S).hi<=0
+    okE=(mx*100.0-S*21.0).hi<=0     # max <= 0.21 S  (C63(d), scripts/e3_two_moment.py)
     THREE=I(np.full_like(S.lo,3.0))
     for th in THETAS:
         t=float(th); St=S*t; E2=e2*(t*t)
@@ -88,8 +88,8 @@ def run(mu0,mu1,batch=100_000,maxdepth=60,verbose=False):
     print(f'mu in [{mu0},{mu1}]: certified {total} boxes, max depth {maxd}, {time.time()-t0:.0f}s',flush=True)
     return True
 def main():
-    # analytic outside: mu <= 0.68 (then b >= 0.32 >= 1/C3 or S1 <= 1) and mu >= 6.0 (packing with theta = 2/(S+b))
-    ok = all(run(a, b) for a, b in [(0.68, 1.2), (1.2, 1.6), (1.6, 2.4), (2.4, 6.2)])
+    # analytic outside: mu <= 0.67 (then b >= 0.33 >= 1/C3 or S1 <= 1) and mu >= 6.3 (packing with theta = 2/(S+b))
+    ok = all(run(a, b) for a, b in [(0.67, 1.2), (1.2, 1.6), (1.6, 2.4), (2.4, 6.5)])
     print("ALL OK" if ok else "SOME CHECK FAILED")
     return ok
 
