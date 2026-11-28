@@ -136,7 +136,7 @@ def run(b0,b1,rmax=2.0,batch=50_000,maxdepth=60,verbose=True):
                 sel=k==kk; mid=(bad[sel,2*kk]+bad[sel,2*kk+1])/2
                 lo[sel,2*kk+1]=mid; hi[sel,2*kk]=mid
             B=np.concatenate([B,lo,hi]); depth=np.concatenate([depth,bd+1,bd+1])
-        if verbose and it%50==0: print(f'  it {it}: certified {total}, queue {len(B)}, depth {maxd}, {time.time()-t0:.0f}s',flush=True)
+        if verbose and it%50==0: print(f'  it {it}: certified {total}, queue {len(B)}, depth {maxd}, b_lo_pending {B[:,0].min() if len(B) else b1:.4f}, b_hi_pending {B[:,1].max() if len(B) else b0:.4f}, {time.time()-t0:.0f}s',flush=True)
     print(f'b in [{b0},{b1}]: certified {total} boxes, max depth {maxd}, {time.time()-t0:.0f}s',flush=True)
     return True
 def main():
