@@ -63,6 +63,8 @@ def G3_lower(mu,w,v,t):
     g=dn(dn(C3*LB) - V3p.hi)
     # second certificate (no cancellation as E -> 0): V3 <= E and LB >= b*E/max(1,mu)^2, so G3 >= E*(C3*b - max(1,mu)^2)/max(1,mu)^2
     cert2=((b*C3)-mx1*mx1).lo>=0
+    # small mass (analytic, Theorem K): S1 <= 1 gives Pbar_3 >= e3/e1 >= E/3, and C3 >= 3
+    cert2=cert2|(S1.hi<=1.0)
     return np.where(cert2,np.maximum(g,0.0),g)
 def run(mu0,mu1,batch=100_000,maxdepth=60,verbose=False):
     t0=time.time()
