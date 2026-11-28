@@ -341,3 +341,10 @@ def test_e3_partial_results():
     assert n5_check(trials=4000)
     assert verify_fifth()
     assert block_check(trials=150)
+
+
+def test_c49_proof_quick_checks():
+    """Theorem C49: the analytic-region checks inside N and an LP sanity check (the long box run is in the script)."""
+    from scripts.c49_proof import n_checks, lp_sanity
+    assert n_checks(verbose=False)
+    assert lp_sanity(trials=40)
