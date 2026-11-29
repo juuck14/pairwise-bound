@@ -166,7 +166,7 @@ def test_summary_table_formulas(vid):
 
 
 def test_slice_q_three_fifths_facts():
-    """Facts used by scripts/plot_slice.py and notes/presentation_content.md."""
+    """Facts used by scripts/plot_slice.py."""
     import sympy as sp
     q = F(3, 5)
     for k in range(0, 61):

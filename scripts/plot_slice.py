@@ -22,7 +22,8 @@ Q = Fraction(3, 5)
 N = 240
 SURFACE, INK, MUTED, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e6e5e1"
 EXACT, BOUND, INDEP = "#2a78d6", "#eb6834", "#1baf7a"
-# exact piece transitions along q = 3/5 (sympy, see notes/presentation_content.md)
+# exact piece transitions along q = 3/5 (checked with sympy in
+# tests/test_rn_bounds.py::test_slice_q_three_fifths_facts)
 TRANSITIONS = [((21 ** 0.5 - 3) / 10, "V16 | V02"), (0.2, "V02 | V12"), (1 - 7 ** 0.5 / 5, "V12 | V11")]
 PIECES = [(0.079, "V16"), (0.179, "V02"), (0.335, "V12"), (0.535, "V11")]
 

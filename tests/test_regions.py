@@ -154,7 +154,7 @@ def test_region_format_errors(verifier, region_cert):
 
 def test_certainty_region():
     """In D: M(p, q) = 1  iff  q = 1, or (q >= 3/2 - p and q >= 1 - p/3).
-    (notes/presentation_content.md slide 9)"""
+    (claim C12 in notes/claims.md)"""
     from pwbound import exact_lp
     n = 60
     for i in range(n + 1):

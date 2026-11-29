@@ -10,11 +10,10 @@ _매 세션 종료 시 갱신한다. 첫 줄의 "다음 행동"이 바로 할 �
 - 원래 2+3 문제의 결과(C1–C14)는 이 질문의 사례이자 검증 자료로 보존한다.
 
 ## 다음 행동
--1. **(사람, 11/30까지) 발표 자료 제출.** 2026-11-28–29 세션 3에서 만든 슬라이드(claude.ai 아티팩트 "쌍별 독립 상한 발표", 본 발표 5장 + 부록 5장)를 확인하고 KLMS "Presentation materials" 칸에 낸다.
-   - 채울 칸: 표지의 `[이름]`, 2장의 문제 출처 `[직접 기입]`, 5장과 부록 B의 대화 횟수 `[__]`
-   - 부록 A의 두 단계를 직접 확인한다(공지 요구). 확인 전에는 4장 대본의 "직접 확인했습니다"를 말하지 않는다.
-   - 대본과 체크리스트: `notes/presentation_4min.md`
-   - 12/10 최종 제출: `notes/report_draft.md`를 사람이 다시 써서 슬라이드, 프롬프트 요약과 함께 낸다.
+-1. **(사람) 12/1·12/3 발표와 12/10 최종 제출.** 요구사항은 `notice/`의 공지 원문에 있다.
+   - 마감: 발표 자료는 12/1 00:00(KLMS "Presentation materials", 파일 `id_name_visualization`, `id_name_math`). 최종 자료는 12/10 23:59(KLMS "Final submission", `id_name.zip` 하나).
+   - 2026-11-29: 사람 지시로 그때까지 최종 발표용으로 만든 자료를 모두 지웠다. 저장소의 `notes/presentation_content.md`, `notes/presentation_4min.md`, `notes/report_draft.md`와 claude.ai 슬라이드 아티팩트 두 개("쌍별 독립 꼬리확률 발표", "쌍별 독립 상한 발표")다. 지운 파일은 git 기록에 남아 있다. 아티팩트는 복구할 수 없다.
+   - 이 브랜치의 연구 내용은 10/31 상태다. 11/14 이후의 연구는 브랜치 `claude/keen-mayer-b0meyy`에 있다(그 브랜치의 `notes/HANDOFF.md`). 그 브랜치의 `presentation/` 폴더는 이 세션에서 건드리지 않았다.
 0. **(완료) 11/1 제출.** `SUBMISSION.md`를 10/31에 정리했다(J26).
    - 깨끗한 클론으로 Python 3.11, 3.12, 3.13에서 재현을 확인했다.
    - 제출 기준은 `main` 최신 커밋이다.
@@ -41,8 +40,7 @@ _매 세션 종료 시 갱신한다. 첫 줄의 "다음 행동"이 바로 할 �
 4. (사람) `notes/proofs/exactness.md` 검토.
    - 기존 항목: 보조정리 L1의 인용(Gottlieb–Kantor–Wilson), 정리 L(b)의 엄밀 상보성 가정, 정리 S의 (III).
    - 2026-10-30 새 증명: §2.1의 정리 C4·C8(보조정리 R, P1–P3, T1–T5), §2.2의 명제 C9·C10, 정리 C11, 보조정리 C12. 핵심 항등식은 sympy 테스트로 확인했지만, 논증의 흐름(특히 C10의 비교점 논법과 C12의 단조성)은 사람의 검토가 필요하다.
-5. (사람, 병행 가능) 발표 내용 `notes/presentation_content.md`는 이번 재평가로 중심 메시지가 바뀌었다. 슬라이드 방향은 사람이 정한다. 이것은 연구 진행을 막는 조건이 아니다.
-6. 문헌: 네트워크 허용이 바뀌면 Boros–Prékopa 1989, Prékopa–Gao 2005, Mádi-Nagy–Prékopa 2004, Qiu–Ahmed–Dey 2016 원문에서 "일반 사건의 SSS·BP sharpness 조건"을 확인한다(신규성 판단 보강, reassessment §3.3).
+5. 문헌: 네트워크 허용이 바뀌면 Boros–Prékopa 1989, Prékopa–Gao 2005, Mádi-Nagy–Prékopa 2004, Qiu–Ahmed–Dey 2016 원문에서 "일반 사건의 SSS·BP sharpness 조건"을 확인한다(신규성 판단 보강, reassessment §3.3).
 
 ## 확인된 사실 (근거는 `claims.md`)
 - 원래 문제: C1–C14. M(2/5,3/5)=61/75, 정리 A·B(11개 조각), C12(M=1 영역; 이제 C16에서 증명됨).
