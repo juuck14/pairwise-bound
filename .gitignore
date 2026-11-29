@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 build/
 dist/
+submission/
 
 # The KLMS notices in notice/ are committed in anonymized form.
 # The instructor's lecture slides stay local and out of this public repository.

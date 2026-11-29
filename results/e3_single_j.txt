@@ -1,0 +1,34 @@
+C63(e): explicit triangle decomposition E3 valid for max p <= 0.23 S
+Script: python -m scripts.e3_single_j 0.23   (mpmath interval arithmetic, 30 digits)
+Criterion: first-zero reduction (E3-R) with J = {largest coordinate other than i}:
+  kappa + sum_r max(c_r,0)/(1+h_r) < 1  for all p (S = 1, max p <= 0.23) and all i.
+Run (2026-11-28, one core, shared machine), first version:
+C=0.23: all boxes verified, 20918 boxes, largest bound 1.0000, depth 19, 348s
+After the independent review (C taken as the upper end of the enclosure of 0.23; h_j sums, a_up, cell skip and slack in interval arithmetic):
+C=0.23: all boxes verified, 20918 boxes, largest bound 1.0000, depth 19, 424s
+Reviewer's instrumented rerun: smallest margin 1 - bound over accepted boxes 1.35e-6 (x, y in [0.2228, 0.23]); |l0| <= 4.83, |l1| <= 62, |l2| <= 255; 60 LP failures used the fallback bound.
+(largest accepted bound is just below 1 by construction: boxes are accepted as soon as the bound drops below 1)
+Non-vacuity: the same computation at C = 0.24 fails (box x, y ~ 0.2395, rest ~ 2.2 "coordinates" at 0.234; bound 1.011 at depth 24).
+Float cross-check: 529 (p, i) pairs from random vectors with max <= 0.23: rigorous bound on a 1e-7 box around (x, y, Mr, Tr)
+  exceeds the true criterion by at least 0.0049; true criterion max over random search ~0.85 at 0.23.
+
+C63(f): C = 0.24 (2026-11-28)
+Script additions (now in scripts/e3_single_j.py): integrality cut Mr <= k y^2 + (rho - k y)^2, Hermite (0,s,s) minorant in the
+h_r lower bound, maximum depth 40, kappa coupled through convexity (bound = max over kappa in {k_lo, k_hi}), x-slab option,
+checkpoint/resume.
+Run (one core, shared machine): started with the version before the kappa coupling (a valid but weaker bound), paused at
+  92,000 boxes and resumed once from that checkpoint with the final version (boxes 92,001-93,500 were redone). An earlier
+  attempt without checkpoints was killed by a container restart and contributes nothing.
+C=0.24, x-slabs [0, 1, 2, 3]: all boxes verified, 162650 boxes, largest bound 1.0000, depth 31, 3026s (time after the last resume)
+The hard region is x ~ 0.239, y ~ 0.229, rest ~ (0.226, 0.226, 0.079): four coordinates near the threshold; there the bound
+is ~0.95 against a true criterion ~0.90. A clean single run of the final script is pending.
+Same script at C = 0.23 before the kappa coupling: 17,584 boxes (all verified).
+Float cross-check of the final bound at C = 0.24: 814 (p, i) pairs, no violation, min(bound - true) = 0.0020
+  (the independent review found 0.00075 in its own sample: seven coordinates near 0.138 plus dust).
+Independent AI review (2026-11-28): no error that could certify a box incorrectly (integrality cut, Hermite h_r bound,
+  kappa convexity, slabs, checkpoints, and the two-version assembly all sound; 1,506 + 2,412 box checks, 32,826 h_r checks,
+  20,000 integrality checks, no violation). Asked for a clean single run of the committed script for the record.
+
+Clean single run of the committed script (git 6be0b07, scripts/e3_single_j.py with the kappa coupling), one core, no resume:
+C=0.24, x-slabs [0, 1, 2, 3]: all boxes verified, 72726 boxes, largest bound 1.0000, depth 24, 3002s
+Same committed script at C = 0.23: all boxes verified, 2446 boxes, largest bound 0.9998, depth 12, 97s
