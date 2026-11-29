@@ -442,3 +442,12 @@ def test_k4_p3_bounds_below_lp():
         bq = [1] + list(q) + [q[i] * q[j] for i, j in itertools.combinations(range(n), 2)]
         lp = -linprog(-(atoms.sum(1) >= 3).astype(float), A_eq=np.array(A), b_eq=bq, bounds=[(0, None)] * len(atoms), method="highs").fun
         assert max(v3[0], vc[0], vs[0]) <= lp + 1e-9
+
+
+def test_k4_sharp_partial_box_run():
+    """Theorem K4 (sharp, c4 = 6, version 8.3): the box run on b in [0.49, 0.5] (next to the analytic b >= 1/2),
+    which exercises the exact Poisson-face and conditioning certificates, in a subprocess."""
+    import os, subprocess, sys
+    env = dict(os.environ, K4_C4="6.0", K4_MAXDEPTH="80")
+    r = subprocess.run([sys.executable, "-m", "scripts.k4_proof", "0.49", "0.5"], env=env, capture_output=True, text=True, timeout=1200)
+    assert r.returncode == 0 and "certified" in r.stdout, r.stdout[-500:]
