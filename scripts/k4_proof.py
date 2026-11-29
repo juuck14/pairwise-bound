@@ -126,6 +126,29 @@ def stats(b,w1,w2,r,t):
         A2=L+t*r*imin(r,m2)*0.5      # the same value: U - L = r min(r, m2)/2 >= 0; both enclose it, so intersect
         E2R=I(np.maximum(E2R.lo,A2.lo),np.minimum(E2R.hi,A2.hi))
         E1=m2*r+E2R; E=m*m2+(m+m2)*r+E2R
+        # (version 8.4) monotone closed forms, exact ranges from the box corners. With m = b w1, m2 = b w1 w2 (increasing in
+        # b, w1, w2, all >= 0): if r >= m2 on the box, e2(rest) = r^2/2 - (1-t) m2 r/2 (increasing in r and t since
+        # r >= m2 >= (1-t) m2/2, decreasing in m2), E1 = m2 r (1+t)/2 + r^2/2, E = m m2 + m r + m2 r (1+t)/2 + r^2/2
+        # (increasing in all); if r <= m2 on the box, e2(rest) = t r^2/2, E1 = m2 r + t r^2/2, E = m m2 + (m + m2) r + t r^2/2.
+        def mono(lo_args,hi_args,fn):
+            return fn(*[I(x,x) for x in lo_args]).lo, fn(*[I(x,x) for x in hi_args]).hi
+        A=r.lo>=m2.hi; Bm=r.hi<=m2.lo
+        one_=lambda x: full(x,1.0)
+        fE2a=lambda rr,tt,mm2: rr*rr*0.5-(one_(rr)-tt)*mm2*rr*0.5
+        fE1a=lambda mm2,rr,tt: mm2*rr*(one_(rr)+tt)*0.5+rr*rr*0.5
+        fEa=lambda mm,mm2,rr,tt: mm*mm2+mm*rr+mm2*rr*(one_(rr)+tt)*0.5+rr*rr*0.5
+        fE2b=lambda rr,tt: tt*rr*rr*0.5
+        fE1b=lambda mm2,rr,tt: mm2*rr+tt*rr*rr*0.5
+        fEb=lambda mm,mm2,rr,tt: mm*mm2+(mm+mm2)*rr+tt*rr*rr*0.5
+        e2a=mono((r.lo,t.lo,m2.hi),(r.hi,t.hi,m2.lo),fE2a); e1a=mono((m2.lo,r.lo,t.lo),(m2.hi,r.hi,t.hi),fE1a)
+        ea=mono((m.lo,m2.lo,r.lo,t.lo),(m.hi,m2.hi,r.hi,t.hi),fEa)
+        e2b=mono((r.lo,t.lo),(r.hi,t.hi),fE2b); e1b=mono((m2.lo,r.lo,t.lo),(m2.hi,r.hi,t.hi),fE1b)
+        eb=mono((m.lo,m2.lo,r.lo,t.lo),(m.hi,m2.hi,r.hi,t.hi),fEb)
+        def tighten(X,ma,mb):
+            lo=np.where(A,np.maximum(X.lo,ma[0]),np.where(Bm,np.maximum(X.lo,mb[0]),X.lo))
+            hi=np.where(A,np.minimum(X.hi,ma[1]),np.where(Bm,np.minimum(X.hi,mb[1]),X.hi))
+            return I(lo,hi)
+        E2R=tighten(E2R,e2a,e2b); E1=tighten(E1,e1a,e1b); E=tighten(E,ea,eb)
     else:
         Elo=m*m2+(m+m2)*r+imax((r*r-m2*r)*0.5,0.0); Ehi=m*m2+(m+m2)*r+r*r*0.5
         E=imax(Elo+(Ehi-Elo)*t,0.0)      # true E >= Elo >= 0
@@ -279,7 +302,7 @@ def main():
     # b >= C3/C4 is analytic (branch 1 with Theorem K3, sharp): 1/2 for c4 = 6, 3/7 for c4 = 7, 3/8 for c4 = 8
     R = [(0.0, 0.1), (0.1, 0.2), (0.2, 0.3), (0.3, 0.345), (0.345, 0.388)]
     if C3 / C4 > 0.388: R += [(0.388, 0.45)] + ([(0.45, 0.5)] if C3 / C4 > 0.45 else [])   # b <= 1/2 is needed by p3_three
-    assert C3 / C4 < R[-1][1]
+    assert C3 / C4 <= R[-1][1]
     ok = all(run(a, b, verbose=False, maxdepth=80) for a, b in R)
     print("ALL OK" if ok else "SOME CHECK FAILED")
     return ok
