@@ -76,9 +76,11 @@ def i_pk3(S,e2,Etop,mx,t,X3hi=None):
     val=imax(St*(Etop*(t*t))/THREE,(St*E2*3.0-St*St*St+Q2*Q2/Sp)/THREE)/Sp
     ok=(sing.lo>=1e-12)&(tot.hi<=1-1e-12)&(St.lo>0)
     return np.where(ok,val.lo,0.0), np.where(ok,t,0.0)
-def i_pk4(S,e2,Etop2,mx,t,X3lo=None,X3hi=None,X4hi=None,atoms=None,restmax=None):
+def i_pk4(S,e2,Etop2,mx,t,X3lo=None,X3hi=None,X4hi=None,atoms=None,restmax=None,top=None):
     """atoms, restmax (version 8.1): the coordinates are the listed atoms (intervals) and entries <= restmax; the
-    singles condition needs min f over the actual coordinates only, so f is taken at the atoms and on [0, restmax]."""
+    singles condition needs min f over the actual coordinates only, so f is taken at the atoms and on [0, restmax].
+    top = (x, s) (version 8.2): the top coordinate x with the rest of mass s; then e2 = x s + e2(rest) <= x s + s^2/2,
+    so f(x theta) = -x theta + 2 x^2 theta s/e2 >= theta (-x + 2 x^2/(x + s/2)) (no cancellation as s -> 0)."""
     THREE=full(S,3.0); SIX=full(S,6.0); FOUR=full(S,4.0); P2=imax(S*S-e2*2.0,0.0)
     St=S*t; E2=e2*(t*t); Q2=P2*(t*t); M=mx*t
     Sp=I(np.maximum(St.lo,1e-300),np.maximum(St.hi,1e-300)); E2p=I(np.maximum(E2.lo,1e-300),np.maximum(E2.hi,1e-300))
@@ -91,6 +93,12 @@ def i_pk4(S,e2,Etop2,mx,t,X3lo=None,X3hi=None,X4hi=None,atoms=None,restmax=None)
     if atoms is not None:
         for a in atoms: fmin=np.minimum(fmin,ff(a*t).lo)
         M=restmax*t
+    if top is not None:
+        x,sx=top
+        pos=x.lo>0; den=x+sx*0.5
+        deng=I(np.where(pos,den.lo,1.0),np.where(pos,den.hi,1.0))   # x + s/2 >= x > 0 where used
+        fx=np.where(pos,np.maximum(ff(x*t).lo,((x*(-1.0)+x*x*2.0/deng)*t).lo),ff(x*t).lo)
+        fmin=np.minimum(fmin,fx)
     for j in range(8):
         X=I(M.lo*j/8,M.hi*(j+1)/8)
         fmin=np.minimum(fmin,ff(X).lo)
@@ -191,7 +199,7 @@ def G4_lower(b,w1,w2,r,t):
     V4p=imin(E1,one); V4R=imin(E2R,one)
     p3b=np.zeros_like(b.lo); t3=np.zeros_like(b.lo)
     THREE=full(b,3.0); TWELVE=full(b,12.0)
-    rest=mu-m                                   # mass of R minus its top
+    rest=m2+r                                   # mass of R minus its top (= mu - m, without cancellation)
     # structured bounds without cancellation: e3(R) = m E1 + e3(R\m) <= m E1 + rest E1/3 ; e4(R) <= m rest E1/3 + rest^2 E1/12
     R3lo=m*E1; R3hi=m*E1+rest*E1/THREE; R4hi=m*rest*E1/THREE+rest*rest*E1/TWELVE
     # e3(p) = b E + e3(R) <= b E + mu E/3 ; e4(p) = b e3(R) + e4(R) <= b R3hi + R4hi
@@ -200,10 +208,10 @@ def G4_lower(b,w1,w2,r,t):
         v,tt=i_pk3(mu,E,E1,m,th,X3hi=R3hi); p3b=np.maximum(p3b,v); t3=np.maximum(t3,tt)
     p4R=np.zeros_like(b.lo)
     for th in th4R:
-        v,_=i_pk4(mu,E,E2R,m,th,X3lo=R3lo,X3hi=R3hi,X4hi=R4hi,atoms=[m],restmax=m2); p4R=np.maximum(p4R,v)
+        v,_=i_pk4(mu,E,E2R,m,th,X3lo=R3lo,X3hi=R3hi,X4hi=R4hi,atoms=[],restmax=m2,top=(m,rest)); p4R=np.maximum(p4R,v)
     top=np.zeros_like(b.lo); t4=np.zeros_like(b.lo)
     for th in th4p:
-        v,tt=i_pk4(b+mu,E+b*mu,E1,b,th,X3lo=P3lo_,X3hi=P3hi_,X4hi=P4hi_,atoms=[b,m],restmax=m2); top=np.maximum(top,v); t4=np.maximum(t4,tt)
+        v,tt=i_pk4(b+mu,E+b*mu,E1,b,th,X3lo=P3lo_,X3hi=P3hi_,X4hi=P4hi_,atoms=[m],restmax=m2,top=(b,mu)); top=np.maximum(top,v); t4=np.maximum(t4,tt)
     P3R=np.maximum((V4p/full(b,C3)).lo,p3b)
     if USE_P3X:
         v3,qlo=p3_three(b,m,m2,r,E2R)
