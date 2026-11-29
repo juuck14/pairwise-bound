@@ -4,3 +4,8 @@ __pycache__/
 .pytest_cache/
 build/
 dist/
+
+# KLMS course notices and lecture notes: local reference only.
+# They contain classmates' names and project topics and the instructor's
+# lecture slides, so they stay out of this public repository.
+notice/
