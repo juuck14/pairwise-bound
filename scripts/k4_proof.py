@@ -9,7 +9,7 @@ Run: python -m scripts.k4_proof   (10-65 minutes per b-range on one core, see re
 """
 import numpy as np, time, sys, os
 from scripts.c49_proof import I, imin, imax, dn, up
-C3=3.0; C4=8.0   # Theorem K3 (sharp): Pbar_3 >= V_3/3 (exact in floating point). The c4 = 8 run used C3 = 3.1 before this
+C3=3.0; C4=float(os.environ.get('K4_C4','8.0'))   # c4 (exact float: 8 or 9). Theorem K3 (sharp): Pbar_3 >= V_3/3 (exact in floating point). The c4 = 8 run used C3 = 3.1 before this
                  # change (dividing by fl(3.1) >= 3.1 was safe); the c4 = 10 version used C3 = 3.4
 # theta = j/1024, so theta^2, theta^3, theta^4 are exact in floating point
 TG=np.unique(np.round(np.concatenate([np.linspace(0.05,1,40),np.geomspace(0.05,1,30)])*1024)/1024)
