@@ -94,6 +94,10 @@ python -m scripts.plot_regions      # 원래 문제의 조각 지도 → results
 python -m scripts.plot_k2           # k = 2 그림 → results/k2/k2_s3a.png (약 1분)
 ```
 
+```bash
+python -m scripts.plot_gap          # 둘씩 독립인 최악 ÷ 모두 독립인 값(C50, C51) → results/gap/gap_ratio.png
+```
+
 ### 테스트
 
 ```bash
@@ -200,7 +204,7 @@ C36–C39는 "소수의 묶음이나 덩어리로 줄이면 정확하다"는 자
 
 ## 8. 문서
 
-- **12/1·12/3 발표 준비(대본, 직접 확인할 단계, 공지 점검표):** [`presentation/README.md`](presentation/README.md)
+- **12/1·12/3 수학 발표(슬라이드 링크, 대본, 직접 따라갈 계산, 공지 항목과 장):** [`presentation/README.md`](presentation/README.md)
 - **k = 2 중간 보고서:** [`notes/k2_report.md`](notes/k2_report.md)
 - k = 2 연구 기록 전체: [`notes/k2_structure.md`](notes/k2_structure.md)
 - 주장별 상태(C1–C38): [`notes/claims.md`](notes/claims.md)

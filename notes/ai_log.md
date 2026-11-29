@@ -299,3 +299,12 @@
   - `presentation/README.md`, `presentation/script.md`, `presentation/hand_check.md`를 새 구성에 맞게 다시 썼다. `hand_check.md`에는 k ≥ 3 간극의 구성(②)을 더했다. `presentation/final_report_draft.md`는 바꾸지 않았다.
   - 합친 상태에서 데모(`python -m scripts.demo`, 28/28 PASS)와 전체 테스트를 다시 실행했다(통과).
 - 사람이 할 일: 대괄호 칸 채우기(이름, 출발 문제의 출처, 모델·버전, 대화 횟수, 확인 기록), `presentation/hand_check.md`의 ①, ② 직접 확인, 소리 내어 연습, PDF 제출.
+
+### 이어서 (2026-11-29, 발표 자료를 공지와 연구 기록만으로 다시 만듦)
+- 사람 지시: "어떻게 기존 발표를 지우고 다시 만들었는데 내용이 거의 비슷하지? 뭘 기반으로 한거야?", 이어서 "지운걸 왜 지웠겠니. 공지랑 프로젝트만 보고 다시 내용 만들어"
+- 정정: 바로 앞 항목의 슬라이드와 `presentation/` 문서는 실제로는 지운 슬라이드 두 판과 예전 `presentation/` 문서(대본, 확인 시트)의 구성, 제목, 배치, 색, 문장을 크게 다시 썼다. 앞 항목에는 이 점이 빠져 있었다.
+- AI가 한 일:
+  - 같은 아티팩트를 12장(본 발표 6장, 부록 6장)으로 새로 썼다. 근거는 `notice/`(공지, 과제 안내, 10/13 강의 자료의 과제 안내 부분)와 저장소의 연구 기록(README, claims, RESULTS, proofs, k2_structure, k2_report, literature, PLAN, 재평가 문서, 이 기록, 커밋 기록)뿐이다.
+  - 중심 결과를 둘씩 독립인 최악과 모두 독립인 값의 비(C50, C51)로 잡고, 그 그림을 저장소 코드로 새로 계산했다(`scripts/plot_gap.py`, `results/gap/`, `tests/test_gap.py`). 색은 시각화 지침의 검사기로 색각 이상 기준을 확인했다.
+  - 예전 `presentation/` 문서 네 개(README, script, hand_check, final_report_draft)를 지우고 새 문서 세 개(`README.md`, `talk.md`, `checks.md`)를 썼다. `checks.md`의 수는 정확한 분수로 다시 계산해 확인했다.
+- 사람이 할 일: 대괄호 칸 채우기(이름, 출발 문제의 출처, 모델·버전, 대화 횟수, 확인 기록, 증명 검토 범위), `presentation/checks.md`의 ①, ② 직접 따라가기, 소리 내어 연습, PDF 제출. 12/10 보고서는 새로 써야 한다.
