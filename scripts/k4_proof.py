@@ -82,11 +82,19 @@ def i_pk4(S,e2,Etop2,mx,t,X3lo=None,X3hi=None,X4hi=None):
     val=(Etop2*(t*t))/SIX
     ok=(sing>=1e-12)&(tot<=1-1e-12)   # if e2 = 0 then V4 = 0 and nothing is needed
     return np.where(ok,val.lo,0.0), np.where(ok,t,0.0)
+DIRECT_STATS=os.environ.get('K4_DIRECT','1')=='1'
 def stats(b,w1,w2,r,t):
     m=b*w1; m2=m*w2; mu=m+m2+r
-    Elo=m*m2+(m+m2)*r+imax((r*r-m2*r)*0.5,0.0); Ehi=m*m2+(m+m2)*r+r*r*0.5
-    E=imax(Elo+(Ehi-Elo)*t,0.0)      # true E >= Elo >= 0
-    E1=imax(E-m*(mu-m),0.0); E2R=imax(E1-m2*(mu-m-m2),0.0)
+    if DIRECT_STATS:
+        # the same parametrization E = Elo + t (Ehi - Elo) evaluated without cancellation:
+        # e2(rest) = (1-t) L + t U with L = max(0, r(r-m2)/2), U = r^2/2; E1 = m2 r + e2(rest); E = m m2 + (m+m2) r + e2(rest)
+        one=full(b,1.0)
+        L=imax(r*(r-m2)*0.5,0.0); U=r*r*0.5
+        E2R=imax(L*(one-t)+U*t,0.0); E1=m2*r+E2R; E=m*m2+(m+m2)*r+E2R
+    else:
+        Elo=m*m2+(m+m2)*r+imax((r*r-m2*r)*0.5,0.0); Ehi=m*m2+(m+m2)*r+r*r*0.5
+        E=imax(Elo+(Ehi-Elo)*t,0.0)      # true E >= Elo >= 0
+        E1=imax(E-m*(mu-m),0.0); E2R=imax(E1-m2*(mu-m-m2),0.0)
     # integrality: the rest (mass r) has entries <= m2, so e2(rest) >= k m2 (2r - (k+1) m2)/2 for every integer k >= 0
     # (sum q^2 <= k m2^2 + (r - k m2)^2). Raise the lower ends of E2R = e2(rest), E1 = m2 r + e2(rest), E = m m2 + (m+m2) r + e2(rest).
     k0=np.floor(((r.lo+r.hi)/2)/np.maximum((m2.lo+m2.hi)/2,1e-300))
