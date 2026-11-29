@@ -1,11 +1,13 @@
-"""Theorem K4 (notes/proofs/k4.md): V_4(p) = min(1, e2(p minus its two largest entries)) <= 10 * Pbar(n,4,p).
+"""Theorem K4 (notes/proofs/k4.md): V_4(p) = min(1, e2(p minus its two largest entries)) <= c4 * Pbar(n,4,p),
+certified for c4 = 9 (and earlier c4 = 10); c4 = 8 is being attempted.
 
-Computer-assisted part: interval branch-and-bound proving Lemma K4 (c4*LB >= min(1,E1)) for b < 3.4/10, r <= 2;
-b >= 0.34 and E1 > 1 are reduced analytically (see the notes). Uses Theorems K3 and C49.
+Computer-assisted part: interval branch-and-bound proving Lemma K4 (c4*LB >= min(1,E1)) for b < C3/C4, r <= 2;
+b >= C3/C4 (= 1/3 for c4 = 9 with the sharp K3, C3 = 3) and E1 > 1 are reduced analytically (see the notes).
+Uses Theorems K3 (sharp) and C49. The constant c4 is read from K4_C4 (default 8.0).
 For each box the packing scale theta is chosen at the box centre in floating point (the best grid value and three
 smaller ones); any theta gives a valid bound, so this only affects speed. Interval arithmetic with outward rounding.
-Run: python -m scripts.k4_proof   (10-65 minutes per b-range on one core, see results/k4_branch_and_bound.txt; ranges can run in parallel:
-     python -m scripts.k4_proof b0 b1)
+Run: K4_C4=9.0 python -m scripts.k4_proof b0 b1 [checkpoint.npz]  for [0,0.1], [0.1,0.2], [0.2,0.3], [0.3,0.345]
+     (the recorded c4 = 9 certificate was assembled from c4 = 8 runs and a c4 = 9 completion; see results/k4_branch_and_bound.txt).
 """
 import numpy as np, time, sys, os
 from scripts.c49_proof import I, imin, imax, dn, up
@@ -92,7 +94,7 @@ def stats(b,w1,w2,r,t):
         kk=np.clip(k0+dk,0.0,2.0**40)
         cut=np.maximum(cut,(m2*kk*(r*2.0-m2*(kk+1.0))*0.5).lo)
     raise_lo=lambda X,v: I(np.maximum(X.lo,v),np.maximum(X.hi,v))   # true value >= v, so [max(lo,v), max(hi,v)] still contains it
-    E2R=raise_lo(E2R,cut); E1=raise_lo(E1,(m2*r).lo+cut); E=raise_lo(E,(m*m2+(m+m2)*r).lo+cut)
+    E2R=raise_lo(E2R,cut); E1=raise_lo(E1,dn((m2*r).lo+cut)); E=raise_lo(E,dn((m*m2+(m+m2)*r).lo+cut))
     return m,m2,mu,E,E1,E2R
 def G4_lower(b,w1,w2,r,t):
     one=full(b,1.0)

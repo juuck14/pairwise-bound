@@ -5,11 +5,12 @@ b in [0.17,0.255]: certified 41346271 boxes, max depth 23, 3348s
 b in [0.255,0.34]: certified 50516072 boxes, max depth 26, 4099s
 
 ================================================================================
-Theorem K4, c4 = 9 (2026-11-28/29; pending independent review)
+Theorem K4, c4 = 9 (2026-11-28/29; independent AI review: correct, log segments replayed exactly)
 Assembled from the c4 = 8 runs (a box certified at c4 = 8 is certified at c4 = 9: c4*LB(c4) is increasing in c4 term by term)
 plus a c4 = 9 completion of the last pending queue. b >= 1/3 = C3/C4 is analytic with C3 = 3 (Theorem K3, sharp).
 Code versions (scripts/k4_proof.py):
   V1 = git 617e664: C3 = 3.1, C4 = 8 (as reviewed for c4 = 10 except the constants), checkpointing from 4f23b85
+       ([0, 0.1] and [0.1, 0.2] ran with b8b3491, which differs from 617e664 only in the progress print)
   V2 = git 78650ce: C3 = 3 (sharp K3), integrality lower bounds on E, E1, E2R, certificate b*C4 >= C3
   V3 = git 15f1ed9: as V2 with C4 read from K4_C4 (used with K4_C4=9.0)
 b in [0.0,0.1]: certified 18129999 boxes, max depth 26, 1815s                     (V1, single run)
