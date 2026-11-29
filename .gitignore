@@ -5,7 +5,6 @@ __pycache__/
 build/
 dist/
 
-# KLMS course notices and lecture notes: local reference only.
-# They contain classmates' names and project topics and the instructor's
-# lecture slides, so they stay out of this public repository.
-notice/
+# The KLMS notices in notice/ are committed in anonymized form.
+# The instructor's lecture slides stay local and out of this public repository.
+notice/*.pdf
