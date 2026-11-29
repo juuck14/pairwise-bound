@@ -226,8 +226,11 @@ def run(b0,b1,rmax=2.0,batch=50_000,maxdepth=60,verbose=True,ckpt=None,ckpt_ever
     print(f'b in [{b0},{b1}]: certified {total} boxes, max depth {maxd}, {t_prev+time.time()-t0:.0f}s',flush=True)
     return True
 def main():
-    # b >= C3/C4 = 0.375 is analytic (branch 1 with Theorem K3, sharp); the box run covers b <= 0.388
-    ok = all(run(a, b, verbose=False) for a, b in [(0.0, 0.1), (0.1, 0.2), (0.2, 0.3), (0.3, 0.345), (0.345, 0.388)])
+    # b >= C3/C4 is analytic (branch 1 with Theorem K3, sharp): 3/8 = 0.375 for c4 = 8, 3/7 = 0.4286 for c4 = 7;
+    # the box run covers b <= 0.388 (c4 >= 8) or b <= 0.43 (c4 = 7)
+    R = [(0.0, 0.1), (0.1, 0.2), (0.2, 0.3), (0.3, 0.345), (0.345, 0.388)] + ([(0.388, 0.43)] if C3 / C4 > 0.388 else [])
+    assert C3 / C4 < R[-1][1]
+    ok = all(run(a, b, verbose=False, maxdepth=80) for a, b in R)
     print("ALL OK" if ok else "SOME CHECK FAILED")
     return ok
 
