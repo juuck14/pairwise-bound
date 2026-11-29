@@ -44,6 +44,19 @@ def f_pk4(S,e2,Etop2,mx,th):
     e4hi=np.minimum(St*e3hi/4,(St*e3hi-E2*Q2+St*P3hi-P4lo)/4)
     tot=St-E2+3*e4hi/E2p
     return np.where((sing>=1e-9)&(tot<=1-1e-9)&(E2>0),Etop2*th*th/6,-1.0)
+def f_pk4a(S,e2,Etop2,mx,a1,a2,rmax,th):
+    # f_pk4 with f taken at the atoms a1, a2 and on [0, rmax] (as in i_pk4 with atoms; version 8.1)
+    St=S*th; E2=e2*th*th; Q2=np.maximum(S*S-2*e2,0)*th*th; M=mx*th
+    Sp=np.maximum(St,1e-300); E2p=np.maximum(E2,1e-300)
+    P3lo=Q2*Q2/Sp; P3hi=M*Q2
+    e3lo=np.maximum((3*St*E2-St**3+P3lo)/3,0); e3hi=(3*St*E2-St**3+P3hi)/3
+    xs=np.concatenate([np.linspace(0,1,9)[None,:]*(rmax*th)[:,None],(a1*th)[:,None],(a2*th)[:,None]],1)
+    f=(-xs+2*xs*xs*(St[:,None]-xs)/E2p[:,None]).min(-1)
+    sing=1-St+2*e3lo/E2p+f
+    P4lo=np.where(Q2>0,P3lo*P3lo/np.maximum(Q2,1e-300),0)
+    e4hi=np.minimum(St*e3hi/4,(St*e3hi-E2*Q2+St*P3hi-P4lo)/4)
+    tot=St-E2+3*e4hi/E2p
+    return np.where((sing>=1e-9)&(tot<=1-1e-9)&(E2>0),Etop2*th*th/6,-1.0)
 def best_thetas(fn,args,k=2):
     vals=np.stack([fn(*args,th) for th in TG],0)    # (T,N)
     ib=np.argmax(vals,0)                            # best theta index per box (TG is increasing)
@@ -63,7 +76,9 @@ def i_pk3(S,e2,Etop,mx,t,X3hi=None):
     val=imax(St*(Etop*(t*t))/THREE,(St*E2*3.0-St*St*St+Q2*Q2/Sp)/THREE)/Sp
     ok=(sing.lo>=1e-12)&(tot.hi<=1-1e-12)&(St.lo>0)
     return np.where(ok,val.lo,0.0), np.where(ok,t,0.0)
-def i_pk4(S,e2,Etop2,mx,t,X3lo=None,X3hi=None,X4hi=None):
+def i_pk4(S,e2,Etop2,mx,t,X3lo=None,X3hi=None,X4hi=None,atoms=None,restmax=None):
+    """atoms, restmax (version 8.1): the coordinates are the listed atoms (intervals) and entries <= restmax; the
+    singles condition needs min f over the actual coordinates only, so f is taken at the atoms and on [0, restmax]."""
     THREE=full(S,3.0); SIX=full(S,6.0); FOUR=full(S,4.0); P2=imax(S*S-e2*2.0,0.0)
     St=S*t; E2=e2*(t*t); Q2=P2*(t*t); M=mx*t
     Sp=I(np.maximum(St.lo,1e-300),np.maximum(St.hi,1e-300)); E2p=I(np.maximum(E2.lo,1e-300),np.maximum(E2.hi,1e-300))
@@ -72,10 +87,13 @@ def i_pk4(S,e2,Etop2,mx,t,X3lo=None,X3hi=None,X4hi=None):
     if X3lo is not None: e3lo=I(np.maximum(e3lo.lo,(X3lo*(t*t*t)).lo),np.maximum(e3lo.hi,(X3lo*(t*t*t)).lo))
     if X3hi is not None: e3hi=I(e3hi.lo,np.minimum(e3hi.hi,(X3hi*(t*t*t)).hi))
     fmin=np.full_like(S.lo,np.inf)
+    ff=lambda X: X*(-1.0)+X*X*imax(St-X,0.0)*2.0/E2p   # every coordinate is <= S, so S - x >= 0
+    if atoms is not None:
+        for a in atoms: fmin=np.minimum(fmin,ff(a*t).lo)
+        M=restmax*t
     for j in range(8):
         X=I(M.lo*j/8,M.hi*(j+1)/8)
-        f=X*(-1.0)+X*X*imax(St-X,0.0)*2.0/E2p   # every coordinate is <= S, so S - x >= 0
-        fmin=np.minimum(fmin,f.lo)
+        fmin=np.minimum(fmin,ff(X).lo)
     sing=(1.0-St+e3lo*2.0/E2p).lo+fmin
     P4lo=imax(P3lo*P3lo/I(np.maximum(Q2.lo,1e-300),np.maximum(Q2.hi,1e-300)),0.0)
     e4a=St*e3hi/FOUR; e4b=(St*e3hi-E2*Q2+St*P3hi-P4lo)/FOUR
@@ -168,8 +186,8 @@ def G4_lower(b,w1,w2,r,t):
     m,m2,mu,E,E1,E2R=stats(b,w1,w2,r,t)
     c=lambda x:(x.lo+x.hi)/2
     th3=best_thetas(f_pk3,(c(mu),c(E),c(E1),c(m)))
-    th4R=best_thetas(f_pk4,(c(mu),c(E),c(E2R),c(m)))
-    th4p=best_thetas(f_pk4,(c(b+mu),c(E+b*mu),c(E1),c(b)))
+    th4R=best_thetas(f_pk4a,(c(mu),c(E),c(E2R),c(m),c(m),c(m),c(m2)))
+    th4p=best_thetas(f_pk4a,(c(b+mu),c(E+b*mu),c(E1),c(b),c(b),c(m),c(m2)))+[np.ones_like(b.lo)]   # theta = 1: exact certificate
     V4p=imin(E1,one); V4R=imin(E2R,one)
     p3b=np.zeros_like(b.lo); t3=np.zeros_like(b.lo)
     THREE=full(b,3.0); TWELVE=full(b,12.0)
@@ -182,10 +200,10 @@ def G4_lower(b,w1,w2,r,t):
         v,tt=i_pk3(mu,E,E1,m,th,X3hi=R3hi); p3b=np.maximum(p3b,v); t3=np.maximum(t3,tt)
     p4R=np.zeros_like(b.lo)
     for th in th4R:
-        v,_=i_pk4(mu,E,E2R,m,th,X3lo=R3lo,X3hi=R3hi,X4hi=R4hi); p4R=np.maximum(p4R,v)
+        v,_=i_pk4(mu,E,E2R,m,th,X3lo=R3lo,X3hi=R3hi,X4hi=R4hi,atoms=[m],restmax=m2); p4R=np.maximum(p4R,v)
     top=np.zeros_like(b.lo); t4=np.zeros_like(b.lo)
     for th in th4p:
-        v,tt=i_pk4(b+mu,E+b*mu,E1,b,th,X3lo=P3lo_,X3hi=P3hi_,X4hi=P4hi_); top=np.maximum(top,v); t4=np.maximum(t4,tt)
+        v,tt=i_pk4(b+mu,E+b*mu,E1,b,th,X3lo=P3lo_,X3hi=P3hi_,X4hi=P4hi_,atoms=[b,m],restmax=m2); top=np.maximum(top,v); t4=np.maximum(t4,tt)
     P3R=np.maximum((V4p/full(b,C3)).lo,p3b)
     if USE_P3X:
         v3,qlo=p3_three(b,m,m2,r,E2R)
