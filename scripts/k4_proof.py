@@ -230,6 +230,11 @@ def G4_lower(b,w1,w2,r,t):
         # and V_4(p) <= E1 = m2 r + e2(rest) <= m2 r + r^2/2, so c4 Pbar_4 - V_4 >= r ((c4 b - 1) m2 - r/2)
         cp=(r.hi<=m.lo)&(b.hi<=0.5)&(((b*full(b,C4)-1.0)*m2-r*0.5).lo>=0)
         g=np.where(cp,np.maximum(g,0.0),g)
+        # (version 8.3) cancellation-free form of the conditioning bound: Pbar_4(p) >= b Pbar_3(R) >= b m Pbar_2(R minus m)
+        # >= b m theta^2 E1 (theta = 1/max(1, m2 + r)) and V_4(p) <= E1, so c4 Pbar_4 - V_4 >= E1 (c4 b m theta^2 - 1)
+        thc=dn(1.0/np.maximum(1.0,(m2+r).hi)); thc2=dn(thc*thc)
+        cc=dn(dn((b*m).lo*C4)*thc2)>=1.0
+        g=np.where(cc,np.maximum(g,0.0),g)
     g=np.where(E1.lo>1.0,np.maximum(g,0.0),g)
     g=np.where((b*full(b,C4)).lo>=C3,np.maximum(g,0.0),g)   # b >= C3/C4: C4 b Pbar_3(R) >= C4 b V_3(R)/C3 >= V_4(p)
     return g
