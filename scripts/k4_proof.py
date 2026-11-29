@@ -13,6 +13,8 @@ smaller ones); any theta gives a valid bound, so this only affects speed. Interv
 Run: K4_C4=6.0 python -m scripts.k4_proof b0 b1 [checkpoint.npz]  for the ranges in main();
      python -m scripts.k4_proof  runs all of them in one process.
 Checkpoints record c4 and a hash of this file and are refused for any other c4 or code version.
+Version 8.5 additions: triple packing p3_pack for R (two large entries + rest), the 4-set packing value e4/e2 with
+structured lower bounds of e4, and the total-mass condition with S - e2 = (S - S^2/2) + sum q^2/2 (concave part exact).
 """
 import numpy as np, time, sys, os, hashlib
 _CODE_HASH=hashlib.sha256(open(__file__,'rb').read()).hexdigest()[:16]
@@ -76,7 +78,7 @@ def i_pk3(S,e2,Etop,mx,t,X3hi=None):
     val=imax(St*(Etop*(t*t))/THREE,(St*E2*3.0-St*St*St+Q2*Q2/Sp)/THREE)/Sp
     ok=(sing.lo>=1e-12)&(tot.hi<=1-1e-12)&(St.lo>0)
     return np.where(ok,val.lo,0.0), np.where(ok,t,0.0)
-def i_pk4(S,e2,Etop2,mx,t,X3lo=None,X3hi=None,X4hi=None,atoms=None,restmax=None,top=None):
+def i_pk4(S,e2,Etop2,mx,t,X3lo=None,X3hi=None,X4hi=None,atoms=None,restmax=None,top=None,X4lo=None,sq2hi=None):
     """atoms, restmax (version 8.1): the coordinates are the listed atoms (intervals) and entries <= restmax; the
     singles condition needs min f over the actual coordinates only, so f is taken at the atoms and on [0, restmax].
     top = (x, s) (version 8.2): the top coordinate x with the rest of mass s; then e2 = x s + e2(rest) <= x s + s^2/2,
@@ -107,11 +109,21 @@ def i_pk4(S,e2,Etop2,mx,t,X3lo=None,X3hi=None,X4hi=None,atoms=None,restmax=None,
     e4a=St*e3hi/FOUR; e4b=(St*e3hi-E2*Q2+St*P3hi-P4lo)/FOUR
     e4hi=np.minimum(e4a.hi,e4b.hi)
     if X4hi is not None: e4hi=np.minimum(e4hi,(X4hi*(t*t*t*t)).hi)
-    tot=(St-E2).hi+(I(e4hi,e4hi)*3.0/E2p).hi
+    smE=(St-E2).hi
+    if sq2hi is not None:
+        # (version 8.5) theta S - theta^2 e2 = u - u^2/2 + theta^2 sum q^2/2 with u = theta S: the concave part's maximum on
+        # [u.lo, u.hi] is at clip(1, u.lo, u.hi); sq2hi >= sum q^2 (unscaled) comes from monotone closed forms
+        uc=np.clip(1.0,St.lo,St.hi); U=I(uc,uc)
+        smE=np.minimum(smE,up((U-U*U*0.5).hi+(I(sq2hi,sq2hi)*(t*t)*0.5).hi))
+    tot=smE+(I(e4hi,e4hi)*3.0/E2p).hi
     tot=np.where(E2.lo>=1e-300,tot,np.inf)   # division form only where e2 is provably >= the guard
-    tot_alt=(St-E2+St*St*0.25).hi   # e4/e2 <= S^2/12 (scaled), so 3 e4/e2 <= S^2/4 ; no division
+    tot_alt=up(smE+(St*St*0.25).hi)   # e4/e2 <= S^2/12 (scaled), so 3 e4/e2 <= S^2/4 ; no division
     tot=np.minimum(tot,tot_alt)
     val=(Etop2*(t*t))/SIX
+    if X4lo is not None:
+        # (version 8.5) the packing's value is e4/e2 itself (P(sum >= 4) = sum_A prod_A q / e2); X4lo <= e4 (unscaled)
+        v2=np.where(E2.lo>=1e-300,(imax(X4lo,0.0)*(t*t*t*t)/E2p).lo,0.0)
+        val=I(np.maximum(val.lo,v2),np.maximum(val.hi,v2))
     ok=(sing>=1e-12)&(tot<=1-1e-12)   # if e2 = 0 then V4 = 0 and nothing is needed
     return np.where(ok,val.lo,0.0), np.where(ok,t,0.0)
 DIRECT_STATS=os.environ.get('K4_DIRECT','1')=='1'
@@ -211,6 +223,23 @@ def p3_cond(b,m,m2,r,E1,E2R,qlo):
     P3m=np.maximum(np.maximum(P3a,va),0.0)
     v=(m*I(P2,P2)+(one-m)*I(P3m,P3m)).lo
     return np.where(b.hi<=0.5,np.maximum(v,0.0),0.0)
+def p3_pack(x,y,r,E2R,E,S):
+    """(version 8.5) Triple packing for R = (x >= y, rest q_j of mass r, e2(rest) = E2R), e2(R) = E, sum R = S:
+    weights alpha x y q_j on {x,y,j}, beta x q_j q_k on {x,j,k}, gamma y q_j q_k on {y,j,k}; pairs and singles topped up.
+    Valid if alpha r <= 1, alpha y + beta r <= 1, alpha x + gamma r <= 1, beta x + gamma y <= 1 (pair coverage, using
+    r - q_j <= r), the singles q_j: 1 - S + alpha x y + (beta x + gamma y) r >= 0, x: 1 - S + x + alpha y r + beta E2R >= 0,
+    y: 1 - S + y + alpha x r + gamma E2R >= 0, and total S - E + W <= 1; then Pbar_3(R) >= W = alpha x y r + (beta x + gamma y) E2R.
+    alpha, beta, gamma are fixed numbers per box (rounded down), and every condition is checked with intervals."""
+    pos=r.lo>0
+    rh=np.where(pos,r.hi,1.0)
+    al=dn(1.0/np.maximum(rh,x.hi))
+    be=np.maximum(dn(dn(1.0-up(al*y.hi))/rh),0.0); ga=np.maximum(dn(dn(1.0-up(al*x.hi))/rh),0.0)
+    sc=up(up(be*x.hi)+up(ga*y.hi)); f=np.where(sc>1.0,dn(1.0/sc),1.0); be=dn(be*f); ga=dn(ga*f)
+    A=I(al,al); Bt=I(be,be); G=I(ga,ga); one=full(x,1.0)
+    ok=pos&((A*r).hi<=1.0)&((A*y+Bt*r).hi<=1.0)&((A*x+G*r).hi<=1.0)&((Bt*x+G*y).hi<=1.0)
+    W=A*x*y*r+(Bt*x+G*y)*E2R
+    ok=ok&((one-S+A*x*y+(Bt*x+G*y)*r).lo>=0)&((one-S+x+A*y*r+Bt*E2R).lo>=0)&((one-S+y+A*x*r+G*E2R).lo>=0)&((S-E+W).hi<=1.0)
+    return np.where(ok,np.maximum(W.lo,0.0),0.0)
 USE_P3X=os.environ.get('K4_P3X','1')=='1'
 def G4_lower(b,w1,w2,r,t):
     one=full(b,1.0)
@@ -230,11 +259,22 @@ def G4_lower(b,w1,w2,r,t):
     for th in th3:
         v,tt=i_pk3(mu,E,E1,m,th,X3hi=R3hi); p3b=np.maximum(p3b,v); t3=np.maximum(t3,tt)
     p4R=np.zeros_like(b.lo)
+    # (version 8.5) sum of squares of the rest: r^2 - 2 e2(rest) = (1-t) m2 r if r >= m2 on the box, (1-t) r^2 if r <= m2
+    sqr=(r*r-E2R*2.0).hi
+    omt=I(up(1.0-t.lo),up(1.0-t.lo))   # >= 1 - t on the box
+    sqr=np.where(r.lo>=m2.hi,np.minimum(sqr,(omt*I(m2.hi,m2.hi)*I(r.hi,r.hi)).hi),sqr)
+    sqr=np.where(r.hi<=m2.lo,np.minimum(sqr,(omt*I(r.hi,r.hi)*I(r.hi,r.hi)).hi),sqr)
+    sqR=up(up((m*m).hi+(m2*m2).hi)+sqr); sqP=up((b*b).hi+sqR)
+    # (version 8.5) lower bounds of e3, e4 of the rest (entries <= m2): k e_k >= e_{k-1} (r - (k-1) m2)
+    e3r=imax(E2R*(r-m2*2.0)/THREE,0.0); e4r=imax(e3r*(r-m2*3.0)/full(b,4.0),0.0)
+    R4lo=m*m2*E2R+(m+m2)*e3r+e4r                      # e4(R) = m m2 e2(rest) + (m+m2) e3(rest) + e4(rest)
+    R3lo2=m*m2*r+(m+m2)*E2R+e3r                       # e3(R) = m m2 r + (m+m2) e2(rest) + e3(rest)
+    P4lo_=b*imax(R3lo2,R3lo)+R4lo                     # e4(p) = b e3(R) + e4(R)
     for th in th4R:
-        v,_=i_pk4(mu,E,E2R,m,th,X3lo=R3lo,X3hi=R3hi,X4hi=R4hi,atoms=[],restmax=m2,top=(m,rest)); p4R=np.maximum(p4R,v)
+        v,_=i_pk4(mu,E,E2R,m,th,X3lo=R3lo,X3hi=R3hi,X4hi=R4hi,atoms=[],restmax=m2,top=(m,rest),X4lo=R4lo,sq2hi=sqR); p4R=np.maximum(p4R,v)
     top=np.zeros_like(b.lo); t4=np.zeros_like(b.lo)
     for th in th4p:
-        v,tt=i_pk4(b+mu,E+b*mu,E1,b,th,X3lo=P3lo_,X3hi=P3hi_,X4hi=P4hi_,atoms=[m],restmax=m2,top=(b,mu)); top=np.maximum(top,v); t4=np.maximum(t4,tt)
+        v,tt=i_pk4(b+mu,E+b*mu,E1,b,th,X3lo=P3lo_,X3hi=P3hi_,X4hi=P4hi_,atoms=[m],restmax=m2,top=(b,mu),X4lo=P4lo_,sq2hi=sqP); top=np.maximum(top,v); t4=np.maximum(t4,tt)
     P3R=np.maximum((V4p/full(b,C3)).lo,p3b)
     if USE_P3X:
         v3,qlo=p3_three(b,m,m2,r,E2R)
@@ -242,6 +282,7 @@ def G4_lower(b,w1,w2,r,t):
         P3R=np.maximum(P3R,p3_cond(b,m,m2,r,E1,E2R,qlo))
         # Theorem S on R (top m, second m2, e2(R minus m) = E1, mass of R minus m = mu - m), top lowered (k3_sharp.thS_reduced)
         P3R=np.maximum(P3R,thS_reduced(rest,E1,m2,m))
+        P3R=np.maximum(P3R,p3_pack(m,m2,r,E2R,E,mu))
     P4R=np.maximum((V4R/full(b,C4)).lo,p4R)
     branch=dn((b*I(P3R,P3R)).lo+((one-b)*I(P4R,P4R)).lo)
     LB=np.maximum(branch,top)

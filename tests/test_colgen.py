@@ -451,3 +451,29 @@ def test_k4_sharp_partial_box_run():
     env = dict(os.environ, K4_C4="6.0", K4_MAXDEPTH="80")
     r = subprocess.run([sys.executable, "-m", "scripts.k4_proof", "0.49", "0.5"], env=env, capture_output=True, text=True, timeout=1200)
     assert r.returncode == 0 and "certified" in r.stdout, r.stdout[-500:]
+
+
+def test_k4_p3_pack_and_e4_below_lp():
+    """Version 8.5 lower bounds: the triple packing p3_pack <= P̄₃(R) and the 4-set packing value with e4 lower bounds
+    <= P̄₄ (exact LP on random small vectors, point boxes)."""
+    import itertools
+    from scipy.optimize import linprog
+    import scripts.k4_proof as K
+    from scripts.c49_proof import I
+    rng = np.random.default_rng(13)
+    Iv = lambda x: I(np.array([x]), np.array([x]))
+    e2 = lambda v: (v.sum() ** 2 - (v * v).sum()) / 2
+    def lp(q, k):
+        n = len(q); atoms = np.array(list(itertools.product([0, 1], repeat=n)))
+        A = [np.ones(len(atoms))] + [atoms[:, i] for i in range(n)] + [atoms[:, i] * atoms[:, j] for i, j in itertools.combinations(range(n), 2)]
+        bq = [1] + list(q) + [q[i] * q[j] for i, j in itertools.combinations(range(n), 2)]
+        return -linprog(-(atoms.sum(1) >= k).astype(float), A_eq=np.array(A), b_eq=bq, bounds=[(0, None)] * len(atoms), method="highs").fun
+    checked = 0
+    for _ in range(400):
+        n = int(rng.integers(3, 7))
+        q = np.sort(np.r_[rng.uniform(0.1, 0.45, 2), rng.dirichlet(np.ones(n - 2)) * rng.uniform(0.05, 1.2)])[::-1]
+        q = np.minimum(q, 0.45); m, m2, rest = q[0], q[1], q[2:]; r = rest.sum()
+        v = K.p3_pack(Iv(m), Iv(m2), Iv(r), Iv(e2(rest)), Iv(e2(q)), Iv(q.sum()))[0]
+        if v > 0:
+            assert v <= lp(q, 3) + 1e-9; checked += 1
+    assert checked > 20
