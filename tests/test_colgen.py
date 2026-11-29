@@ -414,3 +414,31 @@ def test_k3_sharp_partial_box_run():
     for a, b in [("1.6", "2.4"), ("2.4", "6.7")]:
         r = subprocess.run([sys.executable, "-m", "scripts.k3_sharp", a, b], env=env, capture_output=True, text=True, timeout=600)
         assert r.returncode == 0 and "certified" in r.stdout, r.stdout[-500:]
+
+
+def test_k4_p3_bounds_below_lp():
+    """The P̄₃(R) lower bounds of scripts/k4_proof.py (three atoms, two large entries, conditioning on the top,
+    Theorem S with the top lowered) never exceed the exact LP value on random small R (entries <= 1/2)."""
+    import itertools
+    from scipy.optimize import linprog
+    import scripts.k4_proof as K
+    from scripts.c49_proof import I
+    from scripts.k3_sharp import thS_reduced
+    rng = np.random.default_rng(11)
+    Iv = lambda x: I(np.array([x]), np.array([x]))
+    e2 = lambda v: (v.sum() ** 2 - (v * v).sum()) / 2
+    for _ in range(150):
+        n = int(rng.integers(3, 7)); mode = int(rng.integers(3))
+        if mode == 0: q = rng.uniform(0, 0.5, n)
+        elif mode == 1: q = 0.5 * rng.uniform(0.6, 1, n) * rng.uniform(0.2, 1)
+        else: q = np.r_[rng.uniform(0.2, 0.5, 2), rng.dirichlet(np.ones(n - 2)) * rng.uniform(0, 1.0)]
+        q = np.sort(np.minimum(q, 0.5))[::-1]
+        m, m2, rest = q[0], q[1], q[2:]; r = rest.sum()
+        v3, qlo = K.p3_three(Iv(0.5), Iv(m), Iv(m2), Iv(r), Iv(e2(rest)))
+        vc = K.p3_cond(Iv(0.5), Iv(m), Iv(m2), Iv(r), Iv(e2(q[1:])), Iv(e2(rest)), qlo)
+        vs = thS_reduced(Iv(q[1:].sum()), Iv(e2(q[1:])), Iv(m2), Iv(m))
+        atoms = np.array(list(itertools.product([0, 1], repeat=n)))
+        A = [np.ones(len(atoms))] + [atoms[:, i] for i in range(n)] + [atoms[:, i] * atoms[:, j] for i, j in itertools.combinations(range(n), 2)]
+        bq = [1] + list(q) + [q[i] * q[j] for i, j in itertools.combinations(range(n), 2)]
+        lp = -linprog(-(atoms.sum(1) >= 3).astype(float), A_eq=np.array(A), b_eq=bq, bounds=[(0, None)] * len(atoms), method="highs").fun
+        assert max(v3[0], vc[0], vs[0]) <= lp + 1e-9

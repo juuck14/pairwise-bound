@@ -11,6 +11,7 @@ Run: K4_C4=9.0 python -m scripts.k4_proof b0 b1 [checkpoint.npz]  for [0,0.1], [
 """
 import numpy as np, time, sys, os
 from scripts.c49_proof import I, imin, imax, dn, up
+from scripts.k3_sharp import thS_reduced, E3C_NUM   # Theorem S + C63(f) (threshold 0.24) with the top entry lowered
 C3=3.0; C4=float(os.environ.get('K4_C4','8.0'))   # c4 (exact float: 8 or 9). Theorem K3 (sharp): Pbar_3 >= V_3/3 (exact in floating point). The c4 = 8 run used C3 = 3.1 before this
                  # change (dividing by fl(3.1) >= 3.1 was safe); the c4 = 10 version used C3 = 3.4
 # theta = j/1024, so theta^2, theta^3, theta^4 are exact in floating point
@@ -96,6 +97,46 @@ def stats(b,w1,w2,r,t):
     raise_lo=lambda X,v: I(np.maximum(X.lo,v),np.maximum(X.hi,v))   # true value >= v, so [max(lo,v), max(hi,v)] still contains it
     E2R=raise_lo(E2R,cut); E1=raise_lo(E1,dn((m2*r).lo+cut)); E=raise_lo(E,dn((m*m2+(m+m2)*r).lo+cut))
     return m,m2,mu,E,E1,E2R
+def p3_three(b,m,m2,r,E2R):
+    """Lower bound on Pbar_3(R), R = (m, m2, rest), from its three largest entries m >= m2 >= q (q = top of rest).
+    Three atoms x >= y >= z <= 1/2: the law on {0,1}^3 with pairwise products xy, xz, yz and P(111) = P exists iff
+    max(0, xy+xz-x, xy+yz-y, xz+yz-z) <= P <= min(yz, 1-x-y-z+xy+yz+xz); for x, y, z <= 1/2 the lower side is <= 0, so
+    Pbar_3(x,y,z) = min(yz, (1-x)(1-y)(1-z)+xyz). Extra coordinates taken independent keep pairwise independence
+    and only raise the sum, so Pbar_3(R) >= Pbar_3(m, m2, q) (monotone: yz increases in z, the other term decreases
+    in z because x + y < 1). The top q of the rest (mass r, entries <= m2) satisfies q r >= sum q_i^2 = r^2 - 2 e2(rest),
+    so q >= r - 2 E2R/r, and q <= min(m2, r). Used only where b <= 1/2 (every entry is <= b)."""
+    pos=r.lo>0
+    rg=I(np.where(pos,r.lo,1.0),np.where(pos,r.hi,1.0))
+    qlo=np.where(pos,np.maximum((rg-E2R*2.0/rg).lo,0.0),0.0)
+    Q=I(qlo,qlo); zhi=np.minimum(m2.hi,r.hi); Z=I(zhi,zhi); one=full(b,1.0)
+    v=imin(m2*Q,(one-m)*(one-m2)*(one-Z)+m*m2*Q).lo
+    v=np.where(qlo>0,np.maximum(v,0.0),0.0)
+    # Two large entries x = m >= y = m2 and a rest q_j of mass r <= x (x + y <= 1): the law with weights
+    # W(x,y,j) = y q_j, W(x,j) = (x-y) q_j, W(j,k) = q_j q_k, W(x,y) = y(x-r), W(x) = x(1-y)-(x-y)r, W(y) = y(1-x),
+    # W(j) = q_j(1-x-r+q_j), W(empty) = (1-x)(1-y-r)+e2(rest) is pairwise independent with these marginals and has
+    # P(sum >= 3) = y r. So Pbar_3(R) >= m2 r when r <= m (all weights >= 0 since r <= x <= 1/2).
+    v2=np.where(r.hi<=m.lo,(m2*r).lo,0.0)
+    return np.where(b.hi<=0.5,np.maximum(np.maximum(v,v2),0.0),0.0), qlo
+def p3_cond(b,m,m2,r,E1,E2R,qlo):
+    """Conditioning on the top m of R (independent of the rest; mix the optimal laws of the two branches):
+    Pbar_3(R) >= m Pbar_2(R minus m) + (1-m) Pbar_3(R minus m), where R minus m = (m2, rest) has mass s = m2 + r, e2 = E1.
+    Pbar_2: the law on layers {0,1,2} of theta q (pairs theta^2 q_i q_j, singles theta q_i (1 - theta s + theta q_i),
+    empty 1 - theta s + theta^2 E1) is valid for theta s <= 1, so Pbar_2 >= theta^2 E1 with theta = 1/max(1, s).
+    Pbar_3(m2, rest) >= min(1, E2R)/3 (Theorem K3 sharp: V_3(m2, rest) = min(1, e2(rest))), and >= q (r - q) by the
+    two-large-entries law (x = m2, y = q = top of rest, remaining mass r - q <= m2). Used where b <= 1/2."""
+    one=full(b,1.0)
+    s_hi=(m2+r).hi
+    th=dn(1.0/np.maximum(1.0,s_hi))          # <= 1/max(1, s)
+    th2=dn(th*th)
+    P2=np.maximum(dn(th2*E1.lo),0.0)
+    P3a=(imin(E2R,1.0)/full(b,3.0)).lo
+    qhi=np.minimum(m2.hi,r.hi)
+    va=np.minimum((I(qlo,qlo)*(r-I(qlo,qlo))).lo,(I(qhi,qhi)*(r-I(qhi,qhi))).lo)   # q (r - q) is concave in q
+    va=np.where((qlo>0)&((r.hi-qlo)<=m2.lo),np.maximum(va,0.0),0.0)
+    P3m=np.maximum(np.maximum(P3a,va),0.0)
+    v=(m*I(P2,P2)+(one-m)*I(P3m,P3m)).lo
+    return np.where(b.hi<=0.5,np.maximum(v,0.0),0.0)
+USE_P3X=os.environ.get('K4_P3X','1')=='1'
 def G4_lower(b,w1,w2,r,t):
     one=full(b,1.0)
     m,m2,mu,E,E1,E2R=stats(b,w1,w2,r,t)
@@ -120,12 +161,23 @@ def G4_lower(b,w1,w2,r,t):
     for th in th4p:
         v,tt=i_pk4(b+mu,E+b*mu,E1,b,th,X3lo=P3lo_,X3hi=P3hi_,X4hi=P4hi_); top=np.maximum(top,v); t4=np.maximum(t4,tt)
     P3R=np.maximum((V4p/full(b,C3)).lo,p3b)
+    if USE_P3X:
+        v3,qlo=p3_three(b,m,m2,r,E2R)
+        P3R=np.maximum(P3R,v3)
+        P3R=np.maximum(P3R,p3_cond(b,m,m2,r,E1,E2R,qlo))
+        # Theorem S on R (top m, second m2, e2(R minus m) = E1, mass of R minus m = mu - m), top lowered (k3_sharp.thS_reduced)
+        P3R=np.maximum(P3R,thS_reduced(rest,E1,m2,m))
     P4R=np.maximum((V4R/full(b,C4)).lo,p4R)
     branch=dn((b*I(P3R,P3R)).lo+((one-b)*I(P4R,P4R)).lo)
     LB=np.maximum(branch,top)
     g=dn(dn(C4*LB)-V4p.hi)
     cert=(t4*t4*C4>=6.0+1e-9)|((b*full(b,C4)).lo*t3*t3>=3.0+1e-9)
     g=np.where(cert,np.maximum(g,0.0),g)
+    if USE_P3X:
+        # cancellation-free form of the two-large-entries bound: Pbar_4(p) >= b Pbar_3(R) >= b m2 r (r <= m, b <= 1/2)
+        # and V_4(p) <= E1 = m2 r + e2(rest) <= m2 r + r^2/2, so c4 Pbar_4 - V_4 >= r ((c4 b - 1) m2 - r/2)
+        cp=(r.hi<=m.lo)&(b.hi<=0.5)&(((b*full(b,C4)-1.0)*m2-r*0.5).lo>=0)
+        g=np.where(cp,np.maximum(g,0.0),g)
     g=np.where(E1.lo>1.0,np.maximum(g,0.0),g)
     g=np.where((b*full(b,C4)).lo>=C3,np.maximum(g,0.0),g)   # b >= C3/C4: C4 b Pbar_3(R) >= C4 b V_3(R)/C3 >= V_4(p)
     return g
