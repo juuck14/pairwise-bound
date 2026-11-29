@@ -1,18 +1,24 @@
-"""Theorem K4 (notes/proofs/k4.md): V_4(p) = min(1, e2(p minus its two largest entries)) <= c4 * Pbar(n,4,p),
-certified for c4 = 9 (and earlier c4 = 10); c4 = 8 is being attempted.
+"""Theorem K4 (notes/proofs/k4.md): V_4(p) = min(1, e2(p minus its two largest entries)) <= c4 * Pbar(n,4,p).
+Target c4 = 6 (sharp: the Poisson limit gives the ratio C(4,2) = 6); c4 = 9 and 10 were certified with earlier versions.
 
 Computer-assisted part: interval branch-and-bound proving Lemma K4 (c4*LB >= min(1,E1)) for b < C3/C4, r <= 2;
-b >= C3/C4 (= 1/3 for c4 = 9 with the sharp K3, C3 = 3) and E1 > 1 are reduced analytically (see the notes).
-Uses Theorems K3 (sharp) and C49. The constant c4 is read from K4_C4 (default 8.0).
+b >= C3/C4 (C3 = 3, sharp Theorem K3: 1/2 for c4 = 6, 3/7 for c4 = 7) and E1 > 1 are reduced analytically (see the notes).
+Uses Theorems K3 (sharp), C49 and C63(f). The constant c4 is read from K4_C4 (default 6.0).
+Lower bounds for Pbar_3(R) (version 8): the reduced triple packing, Theorem K3, the exact three-atom value, the
+two-large-entries laws (rest mass r <= x and r >= x), conditioning on the top of R, Theorem S on R with its top lowered.
+Exact certificates: the 4-set packing valid at theta with c4 theta^2 >= 6 (exact in floating point; theta = 1 on the
+Poisson face, where the ratio tends to 6), the triple packing with c4 b theta^2 >= 3, the two-large-entries form.
 For each box the packing scale theta is chosen at the box centre in floating point (the best grid value and three
 smaller ones); any theta gives a valid bound, so this only affects speed. Interval arithmetic with outward rounding.
-Run: K4_C4=9.0 python -m scripts.k4_proof b0 b1 [checkpoint.npz]  for [0,0.1], [0.1,0.2], [0.2,0.3], [0.3,0.345]
-     (the recorded c4 = 9 certificate was assembled from c4 = 8 runs and a c4 = 9 completion; see results/k4_branch_and_bound.txt).
+Run: K4_C4=6.0 python -m scripts.k4_proof b0 b1 [checkpoint.npz]  for the ranges in main();
+     python -m scripts.k4_proof  runs all of them in one process.
+Checkpoints record c4 and a hash of this file and are refused for any other c4 or code version.
 """
-import numpy as np, time, sys, os
+import numpy as np, time, sys, os, hashlib
+_CODE_HASH=hashlib.sha256(open(__file__,'rb').read()).hexdigest()[:16]
 from scripts.c49_proof import I, imin, imax, dn, up
 from scripts.k3_sharp import thS_reduced, E3C_NUM   # Theorem S + C63(f) (threshold 0.24) with the top entry lowered
-C3=3.0; C4=float(os.environ.get('K4_C4','8.0'))   # c4 (exact float: 8 or 9). Theorem K3 (sharp): Pbar_3 >= V_3/3 (exact in floating point). The c4 = 8 run used C3 = 3.1 before this
+C3=3.0; C4=float(os.environ.get('K4_C4','6.0'))   # c4 (an exact float such as 6, 7, 8, 9). Theorem K3 (sharp): Pbar_3 >= V_3/3 (exact in floating point). The c4 = 8 run used C3 = 3.1 before this
                  # change (dividing by fl(3.1) >= 3.1 was safe); the c4 = 10 version used C3 = 3.4
 # theta = j/1024, so theta^2, theta^3, theta^4 are exact in floating point
 TG=np.unique(np.round(np.concatenate([np.linspace(0.05,1,40),np.geomspace(0.05,1,30)])*1024)/1024)
@@ -90,7 +96,10 @@ def stats(b,w1,w2,r,t):
         # e2(rest) = (1-t) L + t U with L = max(0, r(r-m2)/2), U = r^2/2; E1 = m2 r + e2(rest); E = m m2 + (m+m2) r + e2(rest)
         one=full(b,1.0)
         L=imax(r*(r-m2)*0.5,0.0); U=r*r*0.5
-        E2R=imax(L*(one-t)+U*t,0.0); E1=m2*r+E2R; E=m*m2+(m+m2)*r+E2R
+        E2R=imax(L*(one-t)+U*t,0.0)
+        A2=L+t*r*imin(r,m2)*0.5      # the same value: U - L = r min(r, m2)/2 >= 0; both enclose it, so intersect
+        E2R=I(np.maximum(E2R.lo,A2.lo),np.minimum(E2R.hi,A2.hi))
+        E1=m2*r+E2R; E=m*m2+(m+m2)*r+E2R
     else:
         Elo=m*m2+(m+m2)*r+imax((r*r-m2*r)*0.5,0.0); Ehi=m*m2+(m+m2)*r+r*r*0.5
         E=imax(Elo+(Ehi-Elo)*t,0.0)      # true E >= Elo >= 0
@@ -124,6 +133,11 @@ def p3_three(b,m,m2,r,E2R):
     # W(j) = q_j(1-x-r+q_j), W(empty) = (1-x)(1-y-r)+e2(rest) is pairwise independent with these marginals and has
     # P(sum >= 3) = y r. So Pbar_3(R) >= m2 r when r <= m (all weights >= 0 since r <= x <= 1/2).
     v2=np.where(r.hi<=m.lo,(m2*r).lo,0.0)
+    # extended law for rest mass r >= x (r <= 1): W(x,y,j) = (xy/r) q_j, W(x,j) = x q_j (1 - y/r), W(y,j) = y q_j (1 - x/r),
+    # W(j,k) = q_j q_k, W(x) = x(1-r), W(y) = y(1-r), W(j) = q_j (1 - x - y - r + q_j + xy/r), W(empty) = (1-r)(1-x-y) + e2(rest):
+    # P(sum >= 3) = xy, valid if 1 - x - y - r + xy/r >= 0. Where r may lie on either side of m: Pbar_3 >= m2 min(r, m).
+    cext=pos&(r.hi<=1.0)&((one-m-m2-rg+m*m2/rg).lo>=0)
+    v2=np.where((r.hi>m.lo)&cext,(m2*imin(r,m)).lo,v2)
     return np.where(b.hi<=0.5,np.maximum(np.maximum(v,v2),0.0),0.0), qlo
 def p3_cond(b,m,m2,r,E1,E2R,qlo):
     """Conditioning on the top m of R (independent of the rest; mix the optimal laws of the two branches):
@@ -140,7 +154,11 @@ def p3_cond(b,m,m2,r,E1,E2R,qlo):
     P3a=(imin(E2R,1.0)/full(b,3.0)).lo
     qhi=np.minimum(m2.hi,r.hi)
     va=np.minimum((I(qlo,qlo)*(r-I(qlo,qlo))).lo,(I(qhi,qhi)*(r-I(qhi,qhi))).lo)   # q (r - q) is concave in q
-    va=np.where((qlo>0)&((r.hi-qlo)<=m2.lo),np.maximum(va,0.0),0.0)
+    Qlo=I(qlo,qlo); rq=r-Qlo
+    cext=(qlo>0)&(rq.lo>0)&(rq.hi<=1.0)
+    rqg=I(np.where(cext,rq.lo,1.0),np.where(cext,rq.hi,1.0))
+    cext=cext&((one-m2-r+m2*Qlo/rqg).lo>=0)   # extended law for (x = m2, y = q, remaining r - q >= m2); increasing in q
+    va=np.where((qlo>0)&(up(r.hi-qlo)<=m2.lo),np.maximum(va,0.0),np.where(cext,np.maximum(np.minimum(va,(m2*Qlo).lo),0.0),0.0))
     P3m=np.maximum(np.maximum(P3a,va),0.0)
     v=(m*I(P2,P2)+(one-m)*I(P3m,P3m)).lo
     return np.where(b.hi<=0.5,np.maximum(v,0.0),0.0)
@@ -179,7 +197,7 @@ def G4_lower(b,w1,w2,r,t):
     branch=dn((b*I(P3R,P3R)).lo+((one-b)*I(P4R,P4R)).lo)
     LB=np.maximum(branch,top)
     g=dn(dn(C4*LB)-V4p.hi)
-    cert=(t4*t4*C4>=6.0+1e-9)|((b*full(b,C4)).lo*t3*t3>=3.0+1e-9)
+    cert=(t4*t4*C4>=6.0)|((b*full(b,C4)).lo*t3*t3>=3.0+1e-9)
     g=np.where(cert,np.maximum(g,0.0),g)
     if USE_P3X:
         # cancellation-free form of the two-large-entries bound: Pbar_4(p) >= b Pbar_3(R) >= b m2 r (r <= m, b <= 1/2)
@@ -197,6 +215,7 @@ def run(b0,b1,rmax=2.0,batch=50_000,maxdepth=60,verbose=True,ckpt=None,ckpt_ever
     if ckpt and os.path.exists(ckpt):
         z=np.load(ckpt)
         assert float(z['b0'])==b0 and float(z['b1'])==b1 and float(z['rmax'])==rmax, 'checkpoint is for another range'
+        assert 'c4' in z and float(z['c4'])==C4 and str(z['code'])==_CODE_HASH, 'checkpoint is for another c4 or code version'
         B=z['B']; depth=z['depth']; total=int(z['total']); it=int(z['it']); maxd=int(z['maxd']); t_prev=float(z['elapsed'])
         print(f'  resumed from {ckpt}: it {it}, certified {total}, queue {len(B)}, {t_prev:.0f}s before',flush=True)
     else:
@@ -221,14 +240,14 @@ def run(b0,b1,rmax=2.0,batch=50_000,maxdepth=60,verbose=True,ckpt=None,ckpt_ever
         if verbose and it%50==0: print(f'  it {it}: certified {total}, queue {len(B)}, depth {maxd}, b_lo_pending {B[:,0].min() if len(B) else b1:.4f}, b_hi_pending {B[:,1].max() if len(B) else b0:.4f}, {t_prev+time.time()-t0:.0f}s',flush=True)
         if ckpt and it%ckpt_every==0:
             tmp=ckpt+'.tmp.npz'
-            np.savez(tmp,B=B,depth=depth,total=total,it=it,maxd=maxd,elapsed=t_prev+time.time()-t0,b0=b0,b1=b1,rmax=rmax)
+            np.savez(tmp,B=B,depth=depth,total=total,it=it,maxd=maxd,elapsed=t_prev+time.time()-t0,b0=b0,b1=b1,rmax=rmax,c4=C4,code=_CODE_HASH)
             os.replace(tmp,ckpt)
     print(f'b in [{b0},{b1}]: certified {total} boxes, max depth {maxd}, {t_prev+time.time()-t0:.0f}s',flush=True)
     return True
 def main():
-    # b >= C3/C4 is analytic (branch 1 with Theorem K3, sharp): 3/8 = 0.375 for c4 = 8, 3/7 = 0.4286 for c4 = 7;
-    # the box run covers b <= 0.388 (c4 >= 8) or b <= 0.43 (c4 = 7)
-    R = [(0.0, 0.1), (0.1, 0.2), (0.2, 0.3), (0.3, 0.345), (0.345, 0.388)] + ([(0.388, 0.43)] if C3 / C4 > 0.388 else [])
+    # b >= C3/C4 is analytic (branch 1 with Theorem K3, sharp): 1/2 for c4 = 6, 3/7 for c4 = 7, 3/8 for c4 = 8
+    R = [(0.0, 0.1), (0.1, 0.2), (0.2, 0.3), (0.3, 0.345), (0.345, 0.388)]
+    if C3 / C4 > 0.388: R += [(0.388, 0.45)] + ([(0.45, 0.5)] if C3 / C4 > 0.45 else [])   # b <= 1/2 is needed by p3_three
     assert C3 / C4 < R[-1][1]
     ok = all(run(a, b, verbose=False, maxdepth=80) for a, b in R)
     print("ALL OK" if ok else "SOME CHECK FAILED")
