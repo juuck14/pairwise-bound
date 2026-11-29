@@ -88,6 +88,7 @@ python -m scripts.refute_s3a 0.012,0.036,0.37 6,5,3
 
 ```bash
 python -m scripts.plot_regions      # 원래 문제의 조각 지도 → results/regions/region_map.png
+python -m scripts.plot_regions --talk   # 발표용 조각 지도 → results/regions/region_map_talk.png
 ```
 
 ```bash
