@@ -10,12 +10,12 @@
   --tint: #eef3fa;
 }
 
-html { font-size: 9.6pt; }
+html { font-size: 9.35pt; }
 body {
   margin: 0;
   color: var(--ink);
   font-family: "Noto Serif KR", serif;
-  line-height: 1.58;
+  line-height: 1.55;
   word-break: keep-all;
   overflow-wrap: break-word;
 }
