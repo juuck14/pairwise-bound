@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>20263282_박서진_프롬프트요약</title>
+<title>20263282_박서진_수학_프롬프트요약</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,7 +14,7 @@
 </table>
 
 <h2>1. 사용 환경</h2>
-<p>문헌 대조 보고서 하나를 빼면 모든 작업은 Claude Code 클라우드 세션에 GitHub 저장소(juuck14/pairwise-bound)를 연결해서 하였다. 모델은 각 세션 기록에서 확인하였고 날짜는 UTC 기준이다. 프롬프트 수는 본인이 직접 입력한 메시지만 센 것이다. AI의 질문에 대한 답과 계획 승인은 따로 적었고, /model, /clear 같은 명령은 세지 않았다. 11월 30일에는 본인이 ChatGPT로 만든 문헌 대조 보고서와 Prékopa의 책 Stochastic Programming(1995) 5~6장 PDF를 올렸다. ChatGPT 대화는 모델 버전과 프롬프트 수를 기록해 두지 않아서 아래 표에 넣지 않았다. 책의 내용 대조는 Claude Code의 하위 에이전트가 하였다.</p>
+<p>문헌 대조 보고서 하나를 빼면 모든 작업은 Claude Code 클라우드 세션에 GitHub 저장소(juuck14/pairwise-bound)를 연결해서 하였다. 모델은 각 세션 기록에서 확인하였고 날짜는 UTC 기준이다. 프롬프트 수는 본인이 직접 입력한 메시지만 센 것이다. AI의 질문에 대한 답과 계획 승인은 따로 적었고, /model, /clear 같은 명령은 세지 않았다. 11월 30일에는 본인이 ChatGPT(GPT-6.1 Sol)로 만든 문헌 대조 보고서와 Prékopa의 책 Stochastic Programming(1995) 5~6장 PDF를 올렸다. ChatGPT 대화는 프롬프트 수를 기록해 두지 않아서 아래 표에 넣지 않았다. 책의 내용 대조는 Claude Code의 하위 에이전트가 하였다.</p>
 <p class="caption">표 1. 세션별 모델과 프롬프트 수</p>
 <table>
 <thead><tr><th style="width:7%">세션</th><th style="width:14%">기간</th><th style="width:32%">모델</th><th style="width:35%">목적</th><th style="width:12%">프롬프트</th></tr></thead>
@@ -23,8 +23,8 @@
 <tr><td class="c">B</td><td class="c">11/14~11/17</td><td>Claude Opus 5.5 (effort high)</td><td>2차 방향 전환, k = 2 정확 계산, 데모 갱신</td><td class="num">14</td></tr>
 <tr><td class="c">C</td><td class="c">11/27~11/29</td><td>Claude Opus 5.5 (effort xhigh)</td><td>발표 준비, 연구 계속</td><td class="num">6</td></tr>
 <tr><td class="c">D</td><td class="c">11/28~11/30</td><td>Claude Opus 5.5, 일부 Claude Sonnet 5.5</td><td>연구 내용 정리, 문헌 대조, 발표 자료</td><td class="num">40</td></tr>
-<tr><td class="c">E</td><td class="c">12/09~12/10</td><td>Claude Sonnet 5.5, 이후 Claude Opus 5.5</td><td>최종 보고서와 프롬프트 요약 작성, 시각화 제출물을 포함한 최종 검수와 수정</td><td class="num">9</td></tr>
-<tr><td colspan="4">합계 (연구 세션 A~C는 28개)</td><td class="num">77</td></tr>
+<tr><td class="c">E</td><td class="c">12/09~12/10</td><td>Claude Sonnet 5.5, 이후 Claude Opus 5.5</td><td>최종 보고서와 프롬프트 요약 작성, 시각화 제출물을 포함한 최종 검수, 양식과 언어 통일</td><td class="num">13</td></tr>
+<tr><td colspan="4">합계 (연구 세션 A~C는 28개)</td><td class="num">81</td></tr>
 </tbody>
 </table>
 <p>세션 A에서는 이 밖에 질문 응답 2회와 계획 승인 1회, 세션 B에서는 질문 응답 1회가 있었다.</p>
@@ -41,7 +41,7 @@
 <tr><td class="c">11/14~11/17 (B)</td><td>“기존 방법을 바로 적용하면 풀리는 것을, 아직 아무도 안 했다는 이유로 기여라고 하는 것 아닌가? 앞서도 지적했는데 또 똑같이 흘러갔다. 방향을 전면 재검토하고 다시 연구하라.” 그 뒤 “끝까지 파”, “2(다른 다항식 알고리즘)를 최대한 해보되, 정말 안 되면 1(난해성)로”라고 경로를 정하였다.</td><td>선행논문의 열린 문제로 전환, 반례 탐색</td></tr>
 <tr><td class="c">11/27~11/29 (C)</td><td>“/goal 일단 아직 시간 있으니, 연구 계속해. 알아서 계속 진행해. 내가 개입하지 않으면 진행 안될 때까지.” 중간에 “상황보고”, 마지막에 “중지. 그리고 정리해서 메인에 올려”</td><td>S3a 반례, 근사 쪽 결과</td></tr>
 <tr><td class="c">11/28~11/30 (D)</td><td>연구 내용 설명을 요청한 뒤 발표 구성을 직접 정하고 슬라이드와 대본을 고치게 하였다.</td><td>발표 자료</td></tr>
-<tr><td class="c">12/09~12/10 (E)</td><td>최종 제출물 정리, 보고서와 프롬프트 요약 작성을 요청하고 문체와 양식을 고치게 한 뒤, 시각화를 포함한 제출물 전체를 검수하고 양식을 통일하게 하였다.</td><td>최종 보고서, 이 문서</td></tr>
+<tr><td class="c">12/09~12/10 (E)</td><td>최종 제출물 정리, 보고서와 프롬프트 요약 작성을 요청하고 문체와 양식을 고치게 한 뒤, 시각화를 포함한 제출물 전체를 검수하고 양식과 언어(한국어)를 통일하게 하였다.</td><td>최종 보고서, 이 문서</td></tr>
 </tbody>
 </table>
 
