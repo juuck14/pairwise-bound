@@ -1,4 +1,4 @@
-"""Figure 1 of the final report: the 11 pieces of M(p, q), plain black-and-white style.
+"""Figure 1 of the final report: the 11 pieces of M(p, q), plain black-and-white, default fonts.
 
     python report/plot_figure.py     (from the repository root, venv active)
 
@@ -19,7 +19,7 @@ import numpy as np
 
 from scripts.plot_regions import label_spots, piece_labels
 
-plt.rcParams.update({"font.family": "DejaVu Serif", "mathtext.fontset": "dejavuserif"})
+plt.rcParams.update({"font.family": "DejaVu Sans"})
 
 grid, labels, ids = piece_labels(1200)
 active = sorted({int(k) for k in np.unique(labels) if k >= 0})

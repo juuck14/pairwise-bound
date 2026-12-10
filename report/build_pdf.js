@@ -1,6 +1,6 @@
 // Render report.html and prompts.html to PDF with headless Chromium.
 // Usage (from the repository root): node report/build_pdf.js
-// Needs network access to Google Fonts (Noto Sans KR, Noto Serif KR).
+// Needs network access to Google Fonts (Noto Sans KR).
 const path = require('path');
 const { chromium } = require('playwright');
 
@@ -25,7 +25,7 @@ const docs = [
       preferCSSPageSize: true,
       displayHeaderFooter: true,
       headerTemplate: '<span></span>',
-      footerTemplate: '<div style="width:100%;text-align:center;font-size:7.5pt;color:#5a6474;font-family:sans-serif"><span class="pageNumber"></span> / <span class="totalPages"></span></div>',
+      footerTemplate: '<div style="width:100%;text-align:center;font-size:7.5pt;color:#000;font-family:sans-serif">- <span class="pageNumber"></span> -</div>',
     });
     console.log('wrote', out);
   }
